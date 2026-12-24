@@ -3465,7 +3465,7 @@ class MVDirector:
         if self._interlude1_cache is not None and self._interlude1_cache[:4] == (ix, iy, iw, ih):
             return self._interlude1_cache[4]
 
-        # 第一形态上行WORLD.字模（10行高，复刻参考图W双底峰、L底横#####锚点与圆切厚壁）
+        # 第一形态上行WORLD.字模（10行高，全部由纯粹的0与1静态比特粒子填充）
         g_top: dict[str, tuple[str, ...]] = {
             "W": (
                 "1111.....1111",
@@ -3512,8 +3512,8 @@ class MVDirector:
                 "11111........",
                 "11111........",
                 "11111........",
-                "11111#####111",
-                "11111#####111",
+                "1111111111111",
+                "1111111111111",
             ),
             "D": (
                 "1111111111...",
@@ -3541,7 +3541,7 @@ class MVDirector:
             ),
         }
 
-        # 第一形态下行EXECUTE(ME);字模（10行高，复刻参考图第三E末端##与括号分号结构）
+        # 第一形态下行EXECUTE(ME);字模（10行高，全部由纯粹的0与1静态比特粒子填充）
         g_bot: dict[str, tuple[str, ...]] = {
             "E": (
                 "11111111",
@@ -3556,16 +3556,16 @@ class MVDirector:
                 "11111111",
             ),
             "e": (
-                "111111##",
-                "111111##",
+                "11111111",
+                "11111111",
                 "111.....",
                 "111.....",
                 "111111..",
                 "111111..",
                 "111.....",
                 "111.....",
-                "111111##",
-                "111111##",
+                "11111111",
+                "11111111",
             ),
             "X": (
                 "111..111",
@@ -3838,7 +3838,7 @@ class MVDirector:
                         gx_cell = dest_x + c
                         gy_cell = dest_y + r
                         h_bit = ((gx_cell * 2654435761) ^ (gy_cell * 2246822519) ^ ((gx_cell * gy_cell) * 3266489917)) >> 15
-                        bit_fixed = "#" if ch_v == "#" else ("1" if (h_bit & 1) else "0")
+                        bit_fixed = "1" if (h_bit & 1) else "0"
                         out.append((gx_cell, gy_cell, bit_fixed, is_core))
             return out
 
