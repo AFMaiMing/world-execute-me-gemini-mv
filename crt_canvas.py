@@ -53,15 +53,15 @@ _GEMINI_STOPS: tuple[tuple[float, int], ...] = (
     (1.00, rgb(246, 251, 255)),
 )
 
-# Challenging your god(125.75s)起接管全局的猩红审判磷光控制点色阶
+# Challenging your god手臂挥落瞬间起接管全局的纯正深邃血红色(Blood Red)磷光控制点色阶
 _CRIMSON_STOPS: tuple[tuple[float, int], ...] = (
-    (0.00, rgb(10, 2, 5)),
-    (0.14, rgb(42, 6, 14)),
-    (0.30, rgb(118, 14, 32)),
-    (0.52, rgb(226, 32, 60)),
-    (0.74, rgb(252, 98, 120)),
-    (0.90, rgb(255, 194, 204)),
-    (1.00, rgb(255, 244, 246)),
+    (0.00, rgb(9, 1, 2)),
+    (0.14, rgb(40, 3, 6)),
+    (0.30, rgb(116, 8, 14)),
+    (0.52, rgb(206, 16, 24)),
+    (0.74, rgb(246, 44, 48)),
+    (0.90, rgb(255, 134, 130)),
+    (1.00, rgb(255, 226, 222)),
 )
 
 
@@ -88,9 +88,9 @@ CRIMSON_LUT: tuple[int, ...] = _build_lut_from_stops(_CRIMSON_STOPS)
 COL_VOID = GEMINI_LUT[0]
 COL_RED_VOID = CRIMSON_LUT[0]
 COL_BG_PANEL = rgb(5, 12, 28)
-COL_RED_BG_PANEL = rgb(18, 4, 9)
+COL_RED_BG_PANEL = rgb(16, 2, 4)
 COL_BG_HEADER = rgb(9, 22, 50)
-COL_RED_BG_HEADER = rgb(34, 6, 14)
+COL_RED_BG_HEADER = rgb(34, 4, 7)
 COL_GRID_DIM = GEMINI_LUT[32]
 COL_RED_GRID_DIM = CRIMSON_LUT[36]
 COL_BORDER = GEMINI_LUT[78]
@@ -109,14 +109,14 @@ COL_BEAM_PEAK = GEMINI_LUT[252]
 COL_RED_PEAK = CRIMSON_LUT[252]
 COL_FRINGE_INDIGO = rgb(92, 108, 248)
 COL_FRINGE_CYAN = rgb(56, 198, 255)
-COL_CRIMSON = rgb(255, 38, 66)
-COL_CRIMSON_PEAK = rgb(255, 118, 136)
-COL_CRIMSON_MID = rgb(172, 24, 46)
-COL_CRIMSON_BG = rgb(44, 6, 14)
+COL_CRIMSON = rgb(224, 16, 24)
+COL_CRIMSON_PEAK = rgb(255, 72, 74)
+COL_CRIMSON_MID = rgb(152, 10, 16)
+COL_CRIMSON_BG = rgb(44, 4, 7)
 COL_INPUT_BAR_BG = rgb(26, 31, 42)
-COL_RED_INPUT_BAR_BG = rgb(36, 12, 18)
+COL_RED_INPUT_BAR_BG = rgb(32, 7, 9)
 COL_MUTED_GRAY = rgb(118, 128, 148)
-COL_RED_MUTED_GRAY = rgb(156, 106, 116)
+COL_RED_MUTED_GRAY = rgb(148, 86, 86)
 COL_SANDBOX_PINK = rgb(238, 108, 154)
 
 ASCII_SHADE_RAMP = " .,:;~+=*x#%@$"
@@ -667,10 +667,10 @@ class CRTCanvas:
                     art_w = len(gemini_art[0])
                     art_x0 = max(1, (w - art_w) // 2)
                     art_y0 = max(1, mid_y - 5)
-                    shd_col = scale_rgb(rgb(88, 12, 28) if self.red_mode else rgb(24, 48, 108), fade)
-                    c_arrow = rgb(255, 182, 194) if self.red_mode else rgb(82, 168, 255)
-                    c_left = rgb(255, 132, 152) if self.red_mode else rgb(116, 172, 255)
-                    c_right = rgb(224, 36, 68) if self.red_mode else rgb(218, 112, 168)
+                    shd_col = scale_rgb(rgb(72, 5, 10) if self.red_mode else rgb(24, 48, 108), fade)
+                    c_arrow = rgb(255, 142, 138) if self.red_mode else rgb(82, 168, 255)
+                    c_left = rgb(246, 46, 50) if self.red_mode else rgb(116, 172, 255)
+                    c_right = rgb(172, 12, 18) if self.red_mode else rgb(218, 112, 168)
                     for r_i, row_s in enumerate(gemini_art):
                         gy_sh = art_y0 + r_i + 1
                         if 0 <= gy_sh < h:

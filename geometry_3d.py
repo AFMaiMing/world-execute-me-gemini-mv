@@ -46,6 +46,68 @@ TESS_EDGES_4D: tuple[tuple[int, int], ...] = tuple(
     (i, j) for i in range(16) for j in range(i + 1, 16) if bin(i ^ j).count("1") == 1
 )
 
+# 预计算6种拓扑互不重复的三维多面体顶点与棱表(星形八面体/正八面体/正十二面体/正二十面体/3D环面多面体)
+_MERKABA_S = 1.0 / math.sqrt(3.0)
+MERKABA_VERTS: tuple[tuple[float, float, float], ...] = (
+    (_MERKABA_S, _MERKABA_S, _MERKABA_S),
+    (_MERKABA_S, -_MERKABA_S, -_MERKABA_S),
+    (-_MERKABA_S, _MERKABA_S, -_MERKABA_S),
+    (-_MERKABA_S, -_MERKABA_S, _MERKABA_S),
+    (-_MERKABA_S, -_MERKABA_S, -_MERKABA_S),
+    (-_MERKABA_S, _MERKABA_S, _MERKABA_S),
+    (_MERKABA_S, -_MERKABA_S, _MERKABA_S),
+    (_MERKABA_S, _MERKABA_S, -_MERKABA_S),
+)
+MERKABA_EDGES: tuple[tuple[int, int], ...] = (
+    (0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3),
+    (4, 5), (4, 6), (4, 7), (5, 6), (5, 7), (6, 7),
+)
+
+OCTA_VERTS: tuple[tuple[float, float, float], ...] = (
+    (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0),
+    (0.0, 1.0, 0.0), (0.0, -1.0, 0.0),
+    (0.0, 0.0, 1.0), (0.0, 0.0, -1.0),
+)
+OCTA_EDGES: tuple[tuple[int, int], ...] = tuple(
+    (i, j) for i in range(6) for j in range(i + 1, 6) if (i // 2) != (j // 2)
+)
+
+_DOD_RAW: list[tuple[float, float, float]] = []
+for _sx in (-1.0, 1.0):
+    for _sy in (-1.0, 1.0):
+        for _sz in (-1.0, 1.0):
+            _DOD_RAW.append((_sx, _sy, _sz))
+for _sa in (-1.0, 1.0):
+    for _sb in (-1.0, 1.0):
+        _DOD_RAW.append((0.0, _sa / _PHI, _sb * _PHI))
+        _DOD_RAW.append((_sa / _PHI, _sb * _PHI, 0.0))
+        _DOD_RAW.append((_sa * _PHI, 0.0, _sb / _PHI))
+_DOD_LEN = math.sqrt(3.0)
+DODECA_VERTS: tuple[tuple[float, float, float], ...] = tuple(
+    (vx / _DOD_LEN, vy / _DOD_LEN, vz / _DOD_LEN) for vx, vy, vz in _DOD_RAW
+)
+DODECA_EDGES: tuple[tuple[int, int], ...] = tuple(
+    (i, j)
+    for i in range(len(DODECA_VERTS))
+    for j in range(i + 1, len(DODECA_VERTS))
+    if abs(math.dist(DODECA_VERTS[i], DODECA_VERTS[j]) - (2.0 / _PHI) / _DOD_LEN) < 0.08
+)
+
+_TOR_NU, _TOR_NV = 10, 5
+_TOR_VERTS_L: list[tuple[float, float, float]] = []
+_TOR_EDGES_L: list[tuple[int, int]] = []
+for _ui in range(_TOR_NU):
+    _au = (_ui / _TOR_NU) * math.tau
+    for _vi in range(_TOR_NV):
+        _av = (_vi / _TOR_NV) * math.tau
+        _rr = 0.72 + 0.30 * math.cos(_av)
+        _TOR_VERTS_L.append((_rr * math.cos(_au), _rr * math.sin(_au), 0.30 * math.sin(_av)))
+        _cur = _ui * _TOR_NV + _vi
+        _TOR_EDGES_L.append((_cur, _ui * _TOR_NV + ((_vi + 1) % _TOR_NV)))
+        _TOR_EDGES_L.append((_cur, ((_ui + 1) % _TOR_NU) * _TOR_NV + _vi))
+TORUS_VERTS: tuple[tuple[float, float, float], ...] = tuple(_TOR_VERTS_L)
+TORUS_EDGES: tuple[tuple[int, int], ...] = tuple(_TOR_EDGES_L)
+
 # 紧凑型5x5硬朗赛博点阵字模（每字符5行，每行5位整数掩码）
 _FONT_5X5: dict[str, tuple[int, int, int, int, int]] = {
     "A": (0b01110, 0b10001, 0b11111, 0b10001, 0b10001),
@@ -222,15 +284,65 @@ def _gemini_brand_color(u: float, v: float, red_mode: bool = False) -> int:
     g = max(0.0, min(1.0, 0.44 - 0.50 * u + 0.56 * v))
     if red_mode:
         if g < 0.42:
-            return lerp_rgb(rgb(255, 136, 156), rgb(238, 38, 68), g / 0.42)
+            return lerp_rgb(rgb(252, 92, 88), rgb(218, 18, 26), g / 0.42)
         if g < 0.74:
-            return lerp_rgb(rgb(238, 38, 68), rgb(186, 20, 48), (g - 0.42) / 0.32)
-        return lerp_rgb(rgb(186, 20, 48), rgb(255, 92, 118), (g - 0.74) / 0.26)
+            return lerp_rgb(rgb(218, 18, 26), rgb(156, 10, 16), (g - 0.42) / 0.32)
+        return lerp_rgb(rgb(156, 10, 16), rgb(246, 54, 58), (g - 0.74) / 0.26)
     if g < 0.42:
         return lerp_rgb(rgb(82, 178, 255), rgb(66, 133, 244), g / 0.42)
     if g < 0.74:
         return lerp_rgb(rgb(66, 133, 244), rgb(155, 114, 203), (g - 0.42) / 0.32)
     return lerp_rgb(rgb(155, 114, 203), rgb(217, 101, 112), (g - 0.74) / 0.26)
+
+
+# 按索引0..5渲染6种完全不重复的多面体线框(星形八面体/正八面体/正十二面体/正二十面体/3D环面多面体/4D超立方体)
+def render_distinct_polyhedron(
+    canvas: CRTCanvas,
+    rect: tuple[int, int, int, int],
+    poly_idx: int,
+    t_sec: float,
+    scale_ratio: float = 0.68,
+    lum: float = 0.90,
+) -> None:
+    kind = poly_idx % 6
+    if kind == 3:
+        render_wireframe_icosahedron(canvas, rect, t_sec * 0.9, t_sec * 1.25, 0.2, scale_ratio=scale_ratio, lum=lum)
+        return
+    if kind == 5:
+        render_4d_tesseract(canvas, rect, t_sec * 0.95, scale_ratio=scale_ratio * 0.94, lum=lum)
+        return
+
+    if kind == 0:
+        verts, edges = MERKABA_VERTS, MERKABA_EDGES
+        rx, ry, rz = t_sec * 0.85, t_sec * 1.32, t_sec * 0.45
+    elif kind == 1:
+        verts, edges = OCTA_VERTS, OCTA_EDGES
+        rx, ry, rz = 0.42 + math.sin(t_sec * 1.1) * 0.28, t_sec * 1.48, 0.18
+    elif kind == 2:
+        verts, edges = DODECA_VERTS, DODECA_EDGES
+        rx, ry, rz = t_sec * 0.72, -t_sec * 1.12, 0.32
+    else:
+        verts, edges = TORUS_VERTS, TORUS_EDGES
+        rx, ry, rz = 0.92 + math.sin(t_sec * 0.9) * 0.32, t_sec * 1.18, t_sec * 0.55
+
+    x0, y0, w, h = rect
+    scx = (x0 + w * 0.5) * 2.0
+    scy = (y0 + h * 0.5) * 4.0
+    rad = min(w * 2.0, h * 3.6) * 0.45 * scale_ratio
+    pts2d: list[tuple[float, float, float]] = []
+    for vx, vy, vz in verts:
+        tx, ty, tz = rot3d(vx, vy, vz, rx, ry, rz)
+        pts2d.append(proj_subpixel(tx, ty, tz, scx, scy, rad))
+    for i, j in edges:
+        p1, p2 = pts2d[i], pts2d[j]
+        depth_lum = max(0.28, min(1.0, lum * (4.3 - (p1[2] + p2[2]) * 0.35)))
+        canvas.draw_braille_line(p1[0], p1[1], p2[0], p2[1], lum=depth_lum, clip_rect=rect)
+    if kind in (0, 1, 2):
+        peak_c = COL_RED_PEAK if canvas.red_mode else COL_BEAM_PEAK
+        for px, py, pz in pts2d:
+            cx_i, cy_i = int(px) >> 1, int(py) >> 2
+            if x0 <= cx_i < x0 + w and y0 <= cy_i < y0 + h and pz < 3.55:
+                canvas.put(cx_i, cy_i, "*" if kind != 2 else ".", peak_c, glow=190)
 
 
 # 渲染超扁平且具备官方蓝-紫-珊瑚粉渐变的3D旋转平面Google Gemini图标

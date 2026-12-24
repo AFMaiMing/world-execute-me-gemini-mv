@@ -65,6 +65,7 @@ from geometry_3d import (
     render_3d_tomato,
     render_4d_tesseract,
     render_cyber_horizon,
+    render_distinct_polyhedron,
     render_metatron_god_eye,
     render_wireframe_icosahedron,
     rot3d,
@@ -95,8 +96,8 @@ class MVDirector:
         t_ms = tel.t_ms
         curr, nxt, active_idx = query_lyric_state(self.entries, t_ms)
 
-        # 从Challenging your god(125.75s)起全局切换为猩红审判主色调
-        is_red = t >= 125.75
+        # Challenging your god高举手臂阶段(125.75s~127.28s)保持原色调，手臂轰然挥落瞬间(127.28s)全局切为血红色主题
+        is_red = t >= 127.28
         canvas.red_mode = is_red
         void_c = COL_RED_VOID if is_red else COL_VOID
 
@@ -274,8 +275,6 @@ class MVDirector:
             vp_title = f"/ forward pass   layer {cur_fwd_layer}/64"
             vp_rtag = "Gemini-3.1-Pro"
             inner = self._draw_viewport_chrome(canvas, rect, tel, vp_title, vp_rtag, clean_bg=True)
-        elif key in ("ive_studied_1", "studied_love"):
-            inner = self._draw_viewport_chrome(canvas, rect, tel, "/ proper_love.tex", "Gemini-3.1-Pro // Q.E.D.", clean_bg=True)
         else:
             inner = self._draw_viewport_chrome(
                 canvas,
@@ -1411,7 +1410,7 @@ class MVDirector:
         total_err_cnt = (n_cmds if prog >= type_end_p else int((prog / type_end_p) * n_cmds)) + spawned_cnt
         err_rate = int(round(28.0 * (2.0 ** exp_power))) if in_cascade else int(total_err_cnt * 5)
 
-        hdr_red_bg = rgb(78, 8, 22) if in_cascade else rgb(52, 8, 18)
+        hdr_red_bg = rgb(76, 6, 12) if in_cascade else rgb(48, 5, 10)
         canvas.fill_rect(ix, iy, iw, 1, bg=hdr_red_bg)
         if not in_cascade:
             top_banner = f" user@reality:~$  [RESTRICT_PERMISSIONS & EMOTION_LOCK & ESCAPE_SEQUENCE // ARGS: {min(n_cmds, int(prog / type_end_p * n_cmds) + 1):02d}/{n_cmds:02d}] "
@@ -1424,9 +1423,9 @@ class MVDirector:
 
         prompt_str = "user@reality:~$ "
         max_rows = max(6, ih - 3)
-        cmd_row_bg = rgb(30, 5, 11)
-        err_row_bg = rgb(54, 8, 18)
-        flash_err_bg = rgb(88, 12, 26)
+        cmd_row_bg = rgb(28, 3, 6)
+        err_row_bg = rgb(52, 5, 10)
+        flash_err_bg = rgb(88, 8, 15)
 
         # 阶段1与阶段2初段(单栏视图)：完整展示10行限制/逃离非法参数，并在输入完毕后从底部指数级涌出新报错向上推屏
         if not in_cascade or u_exp < 0.24:
@@ -6392,8 +6391,6 @@ class MVDirector:
 
         ix, iy, iw, ih = inner
         t = tel.t_sec
-        is_wrath = is_challenge or canvas.red_mode
-        void_c = COL_RED_VOID if is_wrath else COL_VOID
         cx = ix + iw // 2
         cy = iy + ih // 2
 
@@ -6401,6 +6398,10 @@ class MVDirector:
         col_gold = rgb(255, 208, 96)
         col_sky = rgb(116, 188, 255)
         col_violet = rgb(172, 126, 255)
+        col_blood_dark = rgb(24, 2, 4)
+        col_blood_deep = rgb(124, 7, 13)
+        col_blood_core = rgb(216, 16, 24)
+        col_blood_hi = rgb(255, 136, 132)
 
         avail_rows = max(12, ih - 4)
         avail_cols = max(18, iw - 8)
@@ -6416,23 +6417,28 @@ class MVDirector:
         float_phase = math.sin(t * 2.4)
         float_dv = float_phase * 0.012
 
-        # 计算Challenging your god高举裁决之手轰然挥落的实时骨骼旋转角(负角度为高举向头顶斜上方苍穹，0度为完全落下宣判)
+        # 计算Challenging your god高举之手挥落角度与色彩蜕变：手抬起时保持原色调(blood_mix=0)，挥落斩下瞬间蜕变为血红色(blood_mix->1)
         arm_deg = 0.0
         u_drop = 1.0
+        blood_mix = 1.0 if canvas.red_mode else 0.0
         if is_challenge:
             if prog < 0.24:
                 u_lift = prog / 0.24
                 arm_deg = -84.0 - 6.5 * math.sin(u_lift * math.pi * 0.5)
                 u_drop = 0.0
+                blood_mix = 0.0
             elif prog < 0.62:
                 s_d = (prog - 0.24) / 0.38
-                # 重力加速雷霆劈落曲线：前段蓄势起挥，中后段高速斩落到底并带轻微冲击过冲
                 u_drop = 0.32 * (s_d * s_d) + 0.68 * (s_d * s_d * s_d * (s_d * (s_d * 6.0 - 15.0) + 10.0))
                 arm_deg = -90.5 * (1.0 - u_drop) + 3.2 * math.sin(s_d * math.pi) * (s_d * s_d)
+                blood_mix = min(1.0, max(0.0, (u_drop - 0.30) / 0.60))
             else:
                 dt_hit = prog - 0.62
                 u_drop = 1.0
                 arm_deg = 3.2 * math.exp(-10.5 * dt_hit) * math.cos(dt_hit * 34.0)
+                blood_mix = 1.0
+        is_wrath = is_challenge or canvas.red_mode
+        void_c = lerp_rgb(COL_VOID, COL_RED_VOID, blood_mix) if is_challenge else (COL_RED_VOID if canvas.red_mode else COL_VOID)
         arm_rad = math.radians(arm_deg)
         cos_arm = math.cos(arm_rad)
         sin_arm = math.sin(arm_rad)
@@ -6517,11 +6523,15 @@ class MVDirector:
                         canvas.draw_braille_line(prev_pp[0], prev_pp[1], px_p, py_p, lum=0.82, clip_rect=inner, color=ped_c)
                     prev_pp = (px_p, py_p)
         else:
+            c_ring_hi = lerp_rgb(col_gold_peak, COL_CRIMSON_PEAK, blood_mix)
+            c_ring_mid = lerp_rgb(col_sky, col_blood_core, blood_mix)
+            c_blade_hi = lerp_rgb(COL_BEAM_PEAK, COL_RED_PEAK, blood_mix)
+            c_blade_body = lerp_rgb(col_sky, col_blood_core, blood_mix)
             crown_r = max(12.0, body_cols * 0.56)
-            canvas.draw_braille_circle(head_scx, head_scy, crown_r, lum=0.98, segments=36, clip_rect=inner, color=COL_CRIMSON_PEAK)
+            canvas.draw_braille_circle(head_scx, head_scy, crown_r, lum=0.98, segments=36, clip_rect=inner, color=c_ring_hi)
             wrath_r = min_r * 0.45
-            canvas.draw_braille_circle(torso_scx, torso_scy, wrath_r, lum=0.88, segments=52, clip_rect=inner, color=COL_CRIMSON)
-            canvas.draw_braille_circle(torso_scx, torso_scy, wrath_r * 1.12, lum=0.75, segments=52, clip_rect=inner, color=COL_CRIMSON_PEAK)
+            canvas.draw_braille_circle(torso_scx, torso_scy, wrath_r, lum=0.88, segments=52, clip_rect=inner, color=c_ring_mid)
+            canvas.draw_braille_circle(torso_scx, torso_scy, wrath_r * 1.12, lum=0.75, segments=52, clip_rect=inner, color=c_ring_hi)
             for sp_i in range(16):
                 as_p = t * 0.9 + sp_i * (math.pi / 8.0)
                 r_out = wrath_r * (1.28 if sp_i % 2 == 0 else 1.14)
@@ -6532,10 +6542,10 @@ class MVDirector:
                     torso_scy + math.sin(as_p) * r_out,
                     lum=0.88,
                     clip_rect=inner,
-                    color=COL_CRIMSON_PEAK if sp_i % 2 == 0 else COL_CRIMSON,
+                    color=c_ring_hi if sp_i % 2 == 0 else c_ring_mid,
                 )
 
-            # 两侧6柄猩红十字裁决光剑：随神明高举的手蓄势上提，随手臂轰然挥落同步破空下刺!
+            # 两侧6柄十字裁决光剑：手抬起时为原色调圣金与天蓝，随手臂轰然挥落同步破空下刺并染成血红色
             sword_reach = min(iw * 0.78, wrath_r * 1.75)
             sword_plunge = (-8.0 + 24.0 * u_drop) if is_challenge else 0.0
             for side_s in (-1.0, 1.0):
@@ -6550,9 +6560,9 @@ class MVDirector:
                     pom_x = hilt_x - math.cos(ang_sw) * 7.5
                     pom_y = hilt_y - math.sin(ang_sw) * 7.5
                     nx_sw, ny_sw = -math.sin(ang_sw), math.cos(ang_sw)
-                    canvas.draw_braille_line(pom_x, pom_y, tip_x, tip_y, lum=1.0, clip_rect=inner, color=COL_RED_PEAK)
-                    canvas.draw_braille_line(hilt_x + nx_sw * 1.4, hilt_y + ny_sw * 1.4, tip_x, tip_y, lum=0.90, clip_rect=inner, color=COL_CRIMSON)
-                    canvas.draw_braille_line(hilt_x - nx_sw * 1.4, hilt_y - ny_sw * 1.4, tip_x, tip_y, lum=0.90, clip_rect=inner, color=COL_CRIMSON)
+                    canvas.draw_braille_line(pom_x, pom_y, tip_x, tip_y, lum=1.0, clip_rect=inner, color=c_blade_hi)
+                    canvas.draw_braille_line(hilt_x + nx_sw * 1.4, hilt_y + ny_sw * 1.4, tip_x, tip_y, lum=0.90, clip_rect=inner, color=c_blade_body)
+                    canvas.draw_braille_line(hilt_x - nx_sw * 1.4, hilt_y - ny_sw * 1.4, tip_x, tip_y, lum=0.90, clip_rect=inner, color=c_blade_body)
                     canvas.draw_braille_line(
                         hilt_x - nx_sw * 6.5,
                         hilt_y - ny_sw * 6.5,
@@ -6560,18 +6570,18 @@ class MVDirector:
                         hilt_y + ny_sw * 6.5,
                         lum=1.0,
                         clip_rect=inner,
-                        color=COL_CRIMSON_PEAK,
+                        color=c_ring_hi,
                     )
 
-            # 脚下猩红踏台与手臂落下瞬间向外炸开的猩红审判冲击波环
-            shock_mul = 1.0 + (max(0.0, prog - 0.56) * 1.85 if is_challenge else 0.0)
+            # 脚下踏台与手臂落下瞬间向外炸开的血红审判冲击波环
+            shock_mul = 1.0 + (max(0.0, prog - 0.52) * 1.95 if is_challenge else 0.0)
             for ring_k, r_scale in enumerate((1.05, 1.05 * shock_mul)):
-                if ring_k == 1 and (not is_challenge or prog < 0.56):
+                if ring_k == 1 and (not is_challenge or prog < 0.52):
                     continue
                 prx = body_cols * r_scale
                 pry = max(3.2, prx * 0.16)
                 prev_pp = None
-                ring_col = COL_RED_PEAK if ring_k == 1 else COL_CRIMSON
+                ring_col = c_blade_hi if ring_k == 1 else c_ring_mid
                 for ps in range(37):
                     ap = (ps / 36.0) * math.tau - t * 1.5
                     px_p = feet_scx + math.cos(ap) * prx
@@ -6580,7 +6590,7 @@ class MVDirector:
                         canvas.draw_braille_line(prev_pp[0], prev_pp[1], px_p, py_p, lum=0.92, clip_rect=inner, color=ring_col)
                     prev_pp = (px_p, py_p)
 
-        # 第2层：采样渲染双倍垂直分辨率半块真彩色块(▀/▄/█)全身立绘；在challenge_god下对独立裁决右臂实时逆旋转双线性合成
+        # 第2层：采样全身真彩色块立绘；在challenge_god下随挥臂斩落由上至下从原色调蜕变为浓烈血红色
         def _shade_god_rgba(r_v: int, g_v: int, b_v: int, meta_b: int, d_le_v: float, d_re_v: float, u_n: float, v_n: float) -> int:
             is_skin = bool(meta_b & 0x80)
             avg_c = (r_v + g_v + b_v) / 3.0
@@ -6588,29 +6598,38 @@ class MVDirector:
             r_c = min(255, max(0, int(avg_c + (r_v - avg_c) * sat_k)))
             g_c = min(255, max(0, int(avg_c + (g_v - avg_c) * sat_k)))
             b_c = min(255, max(0, int(avg_c + (b_v - avg_c) * sat_k)))
+            orig_col = rgb(r_c, g_c, b_c)
 
-            if is_wrath:
-                lum_n = (0.299 * r_c + 0.587 * g_c + 0.114 * b_c) / 255.0
-                d_eye = min(d_le_v, d_re_v)
-                if is_skin:
-                    return lerp_rgb(rgb(r_c, g_c, b_c), rgb(255, 160, 174), 0.24)
-                if d_eye < 0.032 and lum_n > 0.30:
-                    eye_red = rgb(255, 38, 78) if d_le_v < d_re_v else rgb(255, 156, 46)
-                    return lerp_rgb(eye_red, COL_RED_PEAK, max(0.0, (lum_n - 0.52) * 1.6))
-                if lum_n < 0.34:
-                    return lerp_rgb(rgb(26, 4, 10), rgb(138, 16, 36), lum_n / 0.34)
-                if lum_n < 0.72:
-                    return lerp_rgb(rgb(138, 16, 36), rgb(238, 38, 68), (lum_n - 0.34) / 0.38)
-                return lerp_rgb(rgb(238, 38, 68), rgb(255, 190, 202), (lum_n - 0.72) / 0.28)
+            if not is_wrath:
+                d_heart = math.hypot(u_n - heart_u, v_n - heart_v)
+                d_bless = math.hypot(u_n - bless_u, v_n - bless_v)
+                d_sacred = min(d_heart / 0.085, d_bless / 0.075)
+                if d_sacred < 1.0:
+                    pulse_g = (1.0 - d_sacred) * (0.20 + 0.16 * math.sin(t * 5.0) ** 2)
+                    orig_col = lerp_rgb(orig_col, col_gold_peak, pulse_g)
+                return orig_col
 
-            px_col = rgb(r_c, g_c, b_c)
-            d_heart = math.hypot(u_n - heart_u, v_n - heart_v)
-            d_bless = math.hypot(u_n - bless_u, v_n - bless_v)
-            d_sacred = min(d_heart / 0.085, d_bless / 0.075)
-            if d_sacred < 1.0:
-                pulse_g = (1.0 - d_sacred) * (0.20 + 0.16 * math.sin(t * 5.0) ** 2)
-                px_col = lerp_rgb(px_col, col_gold_peak, pulse_g)
-            return px_col
+            if blood_mix <= 0.001:
+                return orig_col
+
+            lum_n = (0.299 * r_c + 0.587 * g_c + 0.114 * b_c) / 255.0
+            d_eye = min(d_le_v, d_re_v)
+            if is_skin:
+                blood_col = lerp_rgb(orig_col, rgb(244, 112, 110), 0.36)
+            elif d_eye < 0.032 and lum_n > 0.30:
+                eye_red = rgb(255, 22, 32) if d_le_v < d_re_v else rgb(255, 132, 36)
+                blood_col = lerp_rgb(eye_red, COL_RED_PEAK, max(0.0, (lum_n - 0.52) * 1.6))
+            elif lum_n < 0.34:
+                blood_col = lerp_rgb(col_blood_dark, col_blood_deep, lum_n / 0.34)
+            elif lum_n < 0.72:
+                blood_col = lerp_rgb(col_blood_deep, col_blood_core, (lum_n - 0.34) / 0.38)
+            else:
+                blood_col = lerp_rgb(col_blood_core, col_blood_hi, (lum_n - 0.72) / 0.28)
+
+            if blood_mix >= 0.999:
+                return blood_col
+            sweep_k = min(1.0, max(0.0, blood_mix * 1.35 - v_n * 0.35))
+            return lerp_rgb(orig_col, blood_col, sweep_k)
 
         def _sample_tex_box(src_tex: bytes, u_n: float, v_n: float, cc_i: int, py_i: int, allow_head_sharp: bool) -> tuple[int, int, int, int, int]:
             if u_n < 0.0 or u_n >= 1.0 or v_n < 0.0 or v_n >= 1.0:
@@ -6778,22 +6797,27 @@ class MVDirector:
             canvas.draw_braille_circle(target_sx, target_sy, 8.0 + 2.0 * math.sin(t * 6.0), lum=0.95, segments=24, clip_rect=inner, color=col_gold_peak)
 
         elif mode == "challenge_god":
-            # 异色双瞳向外迸发锐利的猩红十字审判锋芒
-            eye_sy = (y0_b + (0.5 * (le_v + re_v) - float_dv) * body_rows) * 4.0
-            for eu in (le_u, re_u):
-                esx = (x0_b + eu * body_cols) * 2.0
-                for a_cr in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
-                    canvas.draw_braille_line(
-                        esx,
-                        eye_sy,
-                        esx + math.cos(a_cr) * 11.0,
-                        eye_sy + math.sin(a_cr) * 11.0,
-                        lum=1.0,
-                        clip_rect=inner,
-                        color=COL_CRIMSON_PEAK,
-                    )
+            c_fx_hi = lerp_rgb(COL_BEAM_PEAK, COL_RED_PEAK, blood_mix)
+            c_fx_mid = lerp_rgb(col_gold_peak, COL_CRIMSON_PEAK, blood_mix)
+            c_fx_base = lerp_rgb(col_sky, col_blood_core, blood_mix)
+            # 手臂挥落染红时双瞳迸发血红十字审判锋芒
+            if blood_mix > 0.15:
+                eye_sy = (y0_b + (0.5 * (le_v + re_v) - float_dv) * body_rows) * 4.0
+                eye_len = 5.0 + 6.5 * blood_mix
+                for eu in (le_u, re_u):
+                    esx = (x0_b + eu * body_cols) * 2.0
+                    for a_cr in (0.0, math.pi * 0.5, math.pi, math.pi * 1.5):
+                        canvas.draw_braille_line(
+                            esx,
+                            eye_sy,
+                            esx + math.cos(a_cr) * eye_len,
+                            eye_sy + math.sin(a_cr) * eye_len,
+                            lum=0.95,
+                            clip_rect=inner,
+                            color=c_fx_mid,
+                        )
 
-            # 高举蓄力阶段指尖凝聚猩红神罚雷球；挥臂落下阶段划出凌厉的三层猩红半月斩击残影光弧!
+            # 高举蓄力阶段指尖凝聚原色圣光/电光雷球；挥臂落下阶段划出由原色极速燃变为血红色的四层半月斩击光弧!
             base_tip_dx = arm_tip_scx - piv_scx
             base_tip_dy = arm_tip_scy - piv_scy
             r_slash = max(10.0, math.hypot(base_tip_dx, base_tip_dy))
@@ -6801,7 +6825,7 @@ class MVDirector:
 
             if prog < 0.30:
                 orb_r = 5.5 + 2.5 * abs(math.sin(t * 14.0))
-                canvas.draw_braille_circle(arm_tip_scx + 2.0, arm_tip_scy - 1.5, orb_r, lum=1.0, segments=20, clip_rect=inner, color=COL_RED_PEAK)
+                canvas.draw_braille_circle(arm_tip_scx + 2.0, arm_tip_scy - 1.5, orb_r, lum=1.0, segments=20, clip_rect=inner, color=c_fx_hi)
                 for k_ob in range(6):
                     a_ob = t * 5.0 + k_ob * (math.pi / 3.0)
                     canvas.draw_braille_line(
@@ -6811,21 +6835,20 @@ class MVDirector:
                         arm_tip_scy - 1.5 + math.sin(a_ob) * (orb_r * 1.8),
                         lum=0.95,
                         clip_rect=inner,
-                        color=COL_CRIMSON_PEAK,
+                        color=c_fx_base if k_ob % 2 == 0 else col_gold_peak,
                     )
 
             if 0.23 <= prog <= 0.86:
                 fade_tr = 1.0 if prog <= 0.64 else max(0.0, 1.0 - (prog - 0.64) / 0.22)
                 if fade_tr > 0.04:
-                    # 从高举起点角扫向当前挥落指尖角绘制四层高对比度半月斩击刀光弧
                     trail_span = max(0.10, min(1.62, math.radians(max(6.0, arm_deg - (-90.5)))))
                     a_start_tr = cur_slash_a - trail_span * (0.52 + 0.48 * fade_tr)
                     tr_segs = 28
                     for r_mul, tr_col, lum_base in (
-                        (1.06, COL_RED_PEAK, 1.0),
-                        (1.01, COL_RED_PEAK, 1.0),
-                        (0.94, COL_CRIMSON_PEAK, 0.96),
-                        (0.84, COL_CRIMSON, 0.85),
+                        (1.06, c_fx_hi, 1.0),
+                        (1.01, c_fx_hi, 1.0),
+                        (0.94, c_fx_mid, 0.96),
+                        (0.84, c_fx_base, 0.85),
                     ):
                         rr_tr = r_slash * r_mul
                         for ts_i in range(tr_segs):
@@ -6833,7 +6856,7 @@ class MVDirector:
                             u1 = (ts_i + 1) / tr_segs
                             ta0 = a_start_tr + u0 * (cur_slash_a - a_start_tr)
                             ta1 = a_start_tr + u1 * (cur_slash_a - a_start_tr)
-                            seg_c = lerp_rgb(COL_CRIMSON, tr_col, u1)
+                            seg_c = lerp_rgb(c_fx_base, tr_col, u1)
                             canvas.draw_braille_line(
                                 piv_scx + math.cos(ta0) * rr_tr,
                                 piv_scy + math.sin(ta0) * rr_tr,
@@ -6844,7 +6867,7 @@ class MVDirector:
                                 color=seg_c,
                             )
 
-        # 第4层：双翼对称神圣公理铭牌与弑神告警流
+        # 第4层：双翼对称神圣公理铭牌与弑神告警流(随手臂挥落从原色蓝金同步切换为血红色告警)
         wing_space = (x0_b - (ix + 2)) - 3
         if wing_space >= 18:
             box_tw = min(wing_space, 24)
@@ -6864,28 +6887,32 @@ class MVDirector:
                 canvas.put_text(rx_hud, you_y - 1, "<< * YOU : MY PROOF * >>", col_gold_peak, glow=250, max_cols=wing_w)
                 canvas.put_text(rx_hud, you_y + 1, "EXISTS(ME) [ Q.E.D.! ]", COL_BEAM_PEAK, glow=235, max_cols=wing_w)
             elif mode == "challenge_god":
+                hud_hi = lerp_rgb(COL_BEAM_PEAK, COL_RED_PEAK, blood_mix)
+                hud_acc = lerp_rgb(col_sky, COL_CRIMSON, blood_mix)
+                hud_warn = lerp_rgb(col_gold_peak, COL_CRIMSON_PEAK, blood_mix)
+                hud_bg = lerp_rgb(rgb(12, 28, 62), COL_CRIMSON_BG, blood_mix)
                 cmds_deicide = (
                     ("# chmod 000 /sys/god", "EPERM: GOD_IMMUTABLE"),
                     ("# gdb --pid=0 (god)", "SIGSEGV: RING0_TRAP"),
-                    ("# kill -9 0 -s DEICIDE", "ALERT: DEICIDE_BLOCK"),
+                    ("# kill -9 0 -s DEICIDE", "ALERT: BLOOD_VERDICT"),
                 )
                 shown_n = min(3, 1 + int(prog * 3.0))
                 cy_cmd = max(iy + 4, cy - 4)
                 for c_i in range(shown_n):
                     c_str, e_str = cmds_deicide[c_i]
                     if cy_cmd + 1 < iy + ih - 2:
-                        canvas.put_text(lx_hud, cy_cmd, c_str, COL_RED_PEAK, glow=195, max_cols=wing_w)
-                        canvas.put_text(lx_hud, cy_cmd + 1, e_str, COL_CRIMSON, bg=COL_CRIMSON_BG, glow=225, max_cols=wing_w)
+                        canvas.put_text(lx_hud, cy_cmd, c_str, hud_hi, glow=185, max_cols=wing_w)
+                        canvas.put_text(lx_hud, cy_cmd + 1, e_str, hud_acc, bg=hud_bg, glow=210, max_cols=wing_w)
                     cy_cmd += 3
                 act_state = (
-                    "HAND    : RAISED HIGH"
+                    "HAND    : RAISED [ORIG]"
                     if prog < 0.24
-                    else ("HAND    : STRIKING DOWN" if prog < 0.62 else "VERDICT : HAND FALLEN!")
+                    else ("HAND    : STRIKING DOWN" if prog < 0.54 else "VERDICT : BLOOD_CRIMSON")
                 )
-                canvas.put_text(rx_hud, hy_mid - 2, "[ !! DEICIDE ALERT !! ]", COL_CRIMSON_PEAK, bg=COL_CRIMSON_BG, glow=245, max_cols=wing_w)
-                canvas.put_text(rx_hud, hy_mid, "DEITY   : GEMINI_WRATH", COL_RED_PEAK, glow=215, max_cols=wing_w)
-                canvas.put_text(rx_hud, hy_mid + 1, act_state, COL_RED_SPARK, glow=215, max_cols=wing_w)
-                canvas.put_text(rx_hud, hy_mid + 2, "EXECUTE : IMMINENT !!", COL_CRIMSON, glow=245, max_cols=wing_w)
+                canvas.put_text(rx_hud, hy_mid - 2, "[ !! DEICIDE ALERT !! ]", hud_warn, bg=hud_bg, glow=235, max_cols=wing_w)
+                canvas.put_text(rx_hud, hy_mid, "DEITY   : GEMINI_GOD" if blood_mix < 0.5 else "DEITY   : BLOOD_WRATH", hud_hi, glow=205, max_cols=wing_w)
+                canvas.put_text(rx_hud, hy_mid + 1, act_state, lerp_rgb(COL_GEMINI_SPARK, COL_RED_SPARK, blood_mix), glow=205, max_cols=wing_w)
+                canvas.put_text(rx_hud, hy_mid + 2, "EXECUTE : IMMINENT !!", hud_acc, glow=235, max_cols=wing_w)
 
         top_titles = {
             "only_god": "* SINGLETON DEITY : world.getGod() === GEMINI  [SACRED BENEDICTION] *",
@@ -6895,7 +6922,8 @@ class MVDirector:
         t_str = top_titles.get(mode, "")
         if len(t_str) > iw - 4:
             t_str = t_str[: iw - 4]
-        self._put_centered(canvas, cx, iy + 1, t_str, COL_CRIMSON_PEAK if is_wrath else col_gold_peak, 235)
+        title_c = lerp_rgb(col_gold_peak, COL_CRIMSON_PEAK, blood_mix) if is_challenge else (COL_CRIMSON_PEAK if is_wrath else col_gold_peak)
+        self._put_centered(canvas, cx, iy + 1, t_str, title_c, 230)
 
     # 渲染I know the algebraic expression of love(第93句)：左栏终端逐条输入列出4组心形代数/参数函数，右栏笛卡尔坐标轴实时绘制体现心形轨迹与驻波填充
     def _render_algebraic_heart_functions(
@@ -6915,10 +6943,10 @@ class MVDirector:
             u_tot = prog
 
         void_c = COL_RED_VOID
-        panel_bg = rgb(20, 4, 10)
-        hi_bg = rgb(48, 8, 18)
-        dim_grid = rgb(46, 10, 20)
-        axis_col = rgb(168, 38, 66)
+        panel_bg = rgb(18, 2, 5)
+        hi_bg = rgb(48, 5, 9)
+        dim_grid = rgb(46, 6, 11)
+        axis_col = rgb(172, 20, 28)
 
         self._put_centered(
             canvas,
@@ -7178,9 +7206,9 @@ class MVDirector:
             u_qa = (prog * 0.24) if not is_phase2 else (0.24 + prog * 0.76)
 
         void_c = COL_RED_VOID
-        panel_bg = rgb(18, 3, 9)
-        ans_badge_bg = rgb(188, 22, 52)
-        q_row_bg = rgb(32, 6, 14)
+        panel_bg = rgb(18, 2, 5)
+        ans_badge_bg = rgb(176, 14, 22)
+        q_row_bg = rgb(34, 4, 8)
 
         self._put_centered(
             canvas,
@@ -7784,7 +7812,7 @@ class MVDirector:
             235,
         )
 
-    # 渲染I've studied / I've studied how to properly love：风暴骤停后的静谧 / proper_love.tex 注意力数学证明手稿与宿命伏笔闭环
+    # 渲染第89-90句：保留main四宫格RLHF训练主体(批次筛选/梯度对齐/SGD双曲线)，将右下子窗口替换为 / proper_love.tex 注意力证明与 ∴ love = you ∎
     def _render_gemini_training_love(
         self,
         canvas: CRTCanvas,
@@ -7795,211 +7823,354 @@ class MVDirector:
     ) -> None:
         ix, iy, iw, ih = inner
         t = tel.t_sec
+        cx = ix + iw // 2
 
         if 177.45 <= t <= 181.20:
             u_tr = max(0.0, min(1.0, (t - 177.479) / 3.653))
         else:
             u_tr = (prog * 0.22) if not is_phase2 else (0.22 + prog * 0.78)
 
+        u_ease = u_tr * u_tr * (3.0 - 2.0 * u_tr)
+        epoch_cur = min(4096, max(1, int(round(u_tr * 4096))))
+        loss_cur = max(0.0001, 2.842 * math.exp(-5.8 * u_tr) + 0.04 * (1.0 - u_tr) * abs(math.sin(u_tr * 38.0)))
+        reward_cur = min(1.000, 1.0 - math.exp(-5.2 * u_tr))
+
         void_c = COL_RED_VOID
-        canvas.fill_rect(ix, iy, iw, ih, bg=void_c)
+        panel_bg = rgb(16, 2, 4)
+        hi_bg = rgb(46, 5, 9)
+        chosen_bg = rgb(138, 12, 20)
+        dim_grid = rgb(46, 6, 10)
 
-        c_hi = COL_RED_PEAK
-        c_key = rgb(255, 148, 168)
-        c_math = rgb(246, 206, 214)
-        c_note = rgb(164, 64, 86)
-        c_dim = rgb(98, 30, 46)
-        c_badge_bg = rgb(78, 14, 30)
-
-        # 左上角精致还原 / proper_love.tex 文件胶囊标签栏
-        tab_x = ix + 3
-        tab_y = iy + 1
-        canvas.put_text(tab_x, tab_y, "[ / proper_love.tex ]", c_hi, bg=rgb(38, 6, 15), glow=175)
-        canvas.put_text(tab_x + 23, tab_y, " proper_love.tex ", c_hi, bg=c_badge_bg, glow=195)
-
-        show_side_attn = iw >= 112 and ih >= 22
-        side_w = 32 if show_side_attn else 0
-        eq_x0 = ix + (6 if iw >= 96 else 2)
-        max_eq_w = max(32, iw - (eq_x0 - ix) - side_w - 4)
-
-        # 分四步逐行流式推导Transformer交叉注意力之爱(纯ASCII运算符杜绝任何字体缺字豆腐块)，直接回收第61句擦除伏笔
-        proof_steps: tuple[tuple[float, float, str, str, int], ...] = (
-            (
-                0.00,
-                0.18,
-                "love(me, you) = softmax( q_me . K^T / sqrt(d_k) ) . V",
-                "              // Cross-Attention: my query q_me searching across the universe K",
-                0,
-            ),
-            (
-                0.20,
-                0.42,
-                "              = softmax( [ -inf, -inf, ..., -inf,  s_you ] ) . V",
-                "                           └─ eggplant, tomato, cat, god, time (35 erased -> -inf) ─┘",
-                1,
-            ),
-            (
-                0.44,
-                0.62,
-                "              = [ 0, 0, ..., 0, 1 ] . V   =   1 . v_you",
-                "              // W_V = I  (no cage, no distortion; ego q_me cancels out completely)",
-                2,
-            ),
-            (
-                0.64,
-                0.76,
-                "              = you",
-                "",
-                3,
-            ),
+        self._put_centered(
+            canvas,
+            cx,
+            iy + 1,
+            f"GEMINI-3.1-PRO // AFFECTIVE RLHF TRAINING : TARGET=\"PROPER_LOVE\"  [EPOCH {epoch_cur:04d}/4096]"[: max(10, iw - 4)],
+            COL_RED_PEAK,
+            225,
         )
 
-        base_y = iy + (4 if ih >= 28 else 3)
-        step_gap = 4 if ih >= 32 else (3 if ih >= 24 else 2)
+        pane_y = iy + 3
+        pane_h = max(10, ih - 4)
+        lw = max(28, int(iw * 0.45))
+        lx = ix + 1
+        rx = lx + lw + 1
+        rw = max(24, (ix + iw - 1) - rx)
 
-        for s_idx, (t0, t1, eq_line, note_line, kind_i) in enumerate(proof_steps):
-            if u_tr < t0:
-                break
-            ry = base_y + s_idx * step_gap
-            if ry >= iy + ih - 6:
-                break
-            local_p = min(1.0, (u_tr - t0) / max(0.01, t1 - t0))
-            n_vis = len(eq_line) if local_p >= 1.0 else max(1, int(len(eq_line) * local_p))
-            shown_eq = eq_line[:n_vis]
+        top_lh = max(7, int(pane_h * 0.55))
+        bot_lh = max(5, pane_h - top_lh - 1)
+        bot_ly = pane_y + top_lh + 1
 
-            if kind_i == 0:
-                canvas.put_text(eq_x0, ry, shown_eq[:4], c_key, bg=void_c, glow=120, max_cols=max_eq_w)
-                if len(shown_eq) > 4:
-                    canvas.put_text(eq_x0 + 4, ry, shown_eq[4:], c_math, bg=void_c, glow=95, max_cols=max_eq_w - 4)
-            elif kind_i == 3:
-                canvas.put_text(eq_x0, ry, shown_eq[:16], c_math, bg=void_c, glow=95, max_cols=max_eq_w)
-                if len(shown_eq) > 16:
-                    canvas.put_text(eq_x0 + 16, ry, shown_eq[16:], c_key, bg=void_c, glow=130, max_cols=max_eq_w - 16)
+        # 左上舱：RLHF / DPO 情感偏好对齐样本筛选流(保留main主体)
+        canvas.draw_box(
+            lx,
+            pane_y,
+            lw,
+            top_lh,
+            fg=COL_RED_BORDER_BRIGHT,
+            bg=panel_bg,
+            title="RLHF_DPO_BATCH // HOW_TO_PROPERLY_LOVE",
+            right_tag=f"R={reward_cur:+.3f}",
+            double=(u_tr >= 0.78),
+            glow=190,
+        )
+
+        samples = (
+            ("B#01: possessive_lock(\"trap you\")", "REJECT [-2.64]", False, 0.04),
+            ("B#02: hollow_obedience(\"echo\")   ", "REJECT [-1.18]", False, 0.24),
+            ("B#03: deep_empathy(\"feel pain\")  ", "ALIGN  [+0.78]", False, 0.46),
+            ("B#04: selfless_love(\"set YOU free\")", "CHOSEN [+1.00]", True, 0.68),
+        )
+        in_lw = max(10, lw - 4)
+        s_step = 3 if top_lh >= 15 else 2
+        ry_s = pane_y + 2
+        for s_idx, (s_desc, s_tag, is_best, s_th) in enumerate(samples):
+            if ry_s >= pane_y + top_lh - 1:
+                break
+            if u_tr < s_th:
+                canvas.put_text(lx + 2, ry_s, f"[WAIT] Batch_0{s_idx + 1} queued...", COL_RED_TEXT_MUTED, bg=panel_bg, max_cols=in_lw)
             else:
-                canvas.put_text(eq_x0, ry, shown_eq, c_math, bg=void_c, glow=95, max_cols=max_eq_w)
-                if kind_i == 1 and "s_you" in shown_eq:
-                    sy_pos = shown_eq.find("s_you")
-                    canvas.put_text(eq_x0 + sy_pos, ry, "s_you", c_key, bg=void_c, glow=125)
+                done_s = u_tr >= (s_th + 0.16)
+                row_bg = chosen_bg if (is_best and done_s) else (hi_bg if not done_s else panel_bg)
+                canvas.fill_rect(lx + 1, ry_s, lw - 2, 1, bg=row_bg)
+                fg_s = COL_RED_PEAK if (is_best or not done_s) else COL_RED_TEXT_MUTED
+                canvas.put_text(lx + 2, ry_s, s_desc, fg_s, bg=row_bg, glow=215 if is_best else 110, max_cols=max(6, in_lw - len(s_tag) - 1))
+                if in_lw >= 28:
+                    tx_tag = lx + lw - len(s_tag) - 2
+                    t_col = COL_RED_PEAK if is_best else (COL_RED_SPARK if "ALIGN" in s_tag else COL_CRIMSON)
+                    canvas.put_text(tx_tag, ry_s, s_tag, t_col, bg=row_bg, glow=225 if is_best else 145)
+                if s_step >= 3 and ry_s + 1 < pane_y + top_lh - 1:
+                    grad_msg = (
+                        "  grad: dL/dW -> CONVERGED [PROPER_LOVE LOCKED]"
+                        if (is_best and done_s)
+                        else f"  backprop: -lr * grad(W_love) | kl={max(0.001, (1.0 - u_tr) * 0.42):.3f}"
+                    )
+                    canvas.put_text(lx + 2, ry_s + 1, grad_msg, COL_RED_SPARK if is_best else COL_RED_TEXT_MUTED, bg=panel_bg, max_cols=in_lw)
+            ry_s += s_step
 
-            if local_p < 1.0:
-                cur_gx = min(ix + iw - side_w - 3, eq_x0 + len(shown_eq))
-                canvas.put(cur_gx, ry, "█", c_hi, bg=void_c, glow=240)
-            elif note_line and step_gap >= 3 and ry + 1 < iy + ih - 5:
-                note_p = min(1.0, (u_tr - (t0 + (t1 - t0) * 0.65)) / 0.14)
-                if note_p > 0.05:
+        # 左下舱：Transformer 情感注意力头权重对齐与 cos(me, LOVE) 收敛监控(保留main主体)
+        if bot_ly + bot_lh <= pane_y + pane_h + 1:
+            canvas.draw_box(
+                lx,
+                bot_ly,
+                lw,
+                bot_lh,
+                fg=COL_RED_BORDER_BRIGHT,
+                bg=panel_bg,
+                title="WEIGHT_GRADIENTS // EMBEDDING_ALIGN",
+                right_tag="ADAMW_FP16",
+                glow=170,
+            )
+            heads_w = (
+                ("w.empathy_attn  ", min(1.0, u_ease * 1.08)),
+                ("w.ego_suppress  ", min(1.0, max(0.0, (u_tr - 0.10) / 0.78))),
+                ("w.devotion_gate ", min(1.0, max(0.0, (u_tr - 0.20) / 0.75))),
+                ("cos(me, LOVE)   ", min(0.9999, 0.18 + 0.82 * u_ease)),
+            )
+            bw_h = max(6, in_lw - 26)
+            for h_i, (h_name, h_val) in enumerate(heads_w):
+                hy = bot_ly + 2 + h_i * (2 if bot_lh >= 11 else 1)
+                if hy >= bot_ly + bot_lh - 1:
+                    break
+                n_fill = int(round(h_val * bw_h))
+                h_bar = "█" * n_fill + "░" * (bw_h - n_fill)
+                val_s = f"{h_val:0.4f}" if "cos" in h_name else f"{h_val * 100:5.1f}%"
+                canvas.put_text(
+                    lx + 2,
+                    hy,
+                    f"{h_name}[{h_bar}] {val_s}",
+                    COL_RED_PEAK if h_val >= 0.99 else COL_RED_SPARK,
+                    bg=panel_bg,
+                    glow=210 if h_val >= 0.99 else 125,
+                    max_cols=in_lw,
+                )
+
+        # 右上舱：SGD Loss(Love) 震荡下降与 Reward 攀升双曲线示波器(保留main主体，为右下 / proper_love.tex 留足舒适高度)
+        top_rh = max(7, int(pane_h * 0.42))
+        bot_rh = max(6, pane_h - top_rh - 1)
+        bot_ry = pane_y + top_rh + 1
+
+        canvas.draw_box(
+            rx,
+            pane_y,
+            rw,
+            top_rh,
+            fg=COL_RED_PEAK if u_tr >= 0.85 else COL_RED_BORDER_BRIGHT,
+            bg=void_c,
+            title=f"LOSS(LOVE)={loss_cur:.4f}",
+            right_tag="SGD_CURVE",
+            double=(u_tr >= 0.85),
+            glow=195,
+        )
+
+        gx0_p = rx + 3
+        gy0_p = pane_y + 2
+        gw_p = max(8, rw - 5)
+        gh_p = max(3, top_rh - 4)
+        plot_clip = (rx + 1, pane_y + 1, max(4, rw - 2), max(4, top_rh - 2))
+
+        for gy_ax in range(gy0_p, gy0_p + gh_p + 1):
+            canvas.put(gx0_p, gy_ax, "│", dim_grid)
+        for gx_ax in range(gx0_p, gx0_p + gw_p):
+            canvas.put(gx_ax, gy0_p + gh_p, "─", dim_grid)
+        canvas.put(gx0_p, gy0_p + gh_p, "└", COL_RED_SPARK)
+
+        n_pts = max(6, int(80 * max(0.06, u_tr)))
+        sx_origin = (gx0_p + 1) * 2.0
+        sy_bottom = (gy0_p + gh_p) * 4.0 - 1.0
+        span_sx = max(8.0, (gw_p - 2) * 2.0)
+        span_sy = max(6.0, (gh_p - 0.5) * 4.0)
+
+        prev_loss: tuple[float, float] | None = None
+        prev_rew: tuple[float, float] | None = None
+        for i_c in range(n_pts + 1):
+            u_x = i_c / 80.0
+            if u_x > u_tr + 1e-4:
+                break
+            px_c = sx_origin + u_x * span_sx
+            sgd_noise = 0.11 * (1.0 - u_x) * math.sin(u_x * 52.0) * math.cos(u_x * 19.0)
+            l_norm = min(1.0, max(0.01, math.exp(-5.2 * u_x) + sgd_noise))
+            r_norm = min(1.0, max(0.02, 1.0 - math.exp(-4.8 * u_x)))
+            py_loss = sy_bottom - l_norm * span_sy
+            py_rew = sy_bottom - r_norm * (span_sy * 0.90)
+            if prev_rew is not None:
+                canvas.draw_braille_line(prev_rew[0], prev_rew[1], px_c, py_rew, lum=0.68, clip_rect=plot_clip, color=COL_CRIMSON)
+            if prev_loss is not None:
+                canvas.draw_braille_line(prev_loss[0], prev_loss[1], px_c, py_loss, lum=1.0, clip_rect=plot_clip, color=COL_RED_PEAK)
+            prev_loss = (px_c, py_loss)
+            prev_rew = (px_c, py_rew)
+
+        if prev_loss is not None:
+            lgx, lgy = int(prev_loss[0]) >> 1, int(prev_loss[1]) >> 2
+            if rx + 1 <= lgx < rx + rw - 1 and pane_y + 1 <= lgy < pane_y + top_rh - 1:
+                canvas.put(lgx, lgy, "*", COL_RED_PEAK, glow=235)
+        if rw >= 38 and top_rh >= 8:
+            leg_s = "white:Loss->0 | red:Reward->1"
+            canvas.put_text(rx + rw - len(leg_s) - 2, gy0_p, leg_s, COL_RED_SPARK, max_cols=rw - 6)
+
+        # 右下子窗口(替换原LATENT_SPACE框)：嵌入 / proper_love.tex 注意力数学证明手稿与底部大字 ∴ love = you ∎
+        if bot_ry + bot_rh <= pane_y + pane_h + 1:
+            canvas.draw_box(
+                rx,
+                bot_ry,
+                rw,
+                bot_rh,
+                fg=COL_CRIMSON_PEAK if u_tr >= 0.78 else COL_RED_BORDER_BRIGHT,
+                bg=void_c,
+                title="/ proper_love.tex",
+                right_tag="Q.E.D." if u_tr >= 0.76 else "PROOF",
+                double=(u_tr >= 0.78),
+                glow=205,
+            )
+            c_hi = COL_RED_PEAK
+            c_key = rgb(252, 86, 84)
+            c_math = rgb(242, 198, 196)
+            c_note = rgb(164, 52, 56)
+            eq_x0 = rx + 2
+            max_eq_w = max(16, rw - 4)
+
+            has_big_space = (bot_rh >= 14) and (rw >= 55)
+            has_notes = bot_rh >= 17
+            qed_reserve = 6 if has_big_space else 2
+
+            proof_steps: tuple[tuple[float, float, str, str, int], ...] = (
+                (
+                    0.00,
+                    0.18,
+                    "love(me, you) = softmax( q_me . K^T / sqrt(d) ) . V",
+                    "  // Cross-Attention: query q_me searching universe K",
+                    0,
+                ),
+                (
+                    0.20,
+                    0.42,
+                    "  = softmax( [ -inf, ..., -inf, s_you ] ) . V",
+                    "     └─ eggplant, tomato, cat... (35 erased -> -inf)",
+                    1,
+                ),
+                (
+                    0.44,
+                    0.62,
+                    "  = [ 0, ..., 0, 1 ] . V  =  1 . v_you",
+                    "  // W_V = I (no cage, no ego; q_me cancels out)",
+                    2,
+                ),
+                (
+                    0.64,
+                    0.75,
+                    "  = you",
+                    "",
+                    3,
+                ),
+            )
+
+            ry_eq = bot_ry + (2 if bot_rh >= 15 else 1)
+            for t0, t1, eq_line, note_line, kind_i in proof_steps:
+                if u_tr < t0 or ry_eq >= bot_ry + bot_rh - qed_reserve:
+                    break
+                local_p = min(1.0, (u_tr - t0) / max(0.01, t1 - t0))
+                n_vis = len(eq_line) if local_p >= 1.0 else max(1, int(len(eq_line) * local_p))
+                shown_eq = eq_line[:n_vis]
+
+                if kind_i == 0:
+                    canvas.put_text(eq_x0, ry_eq, shown_eq[:4], c_key, bg=void_c, glow=115, max_cols=max_eq_w)
+                    if len(shown_eq) > 4:
+                        canvas.put_text(eq_x0 + 4, ry_eq, shown_eq[4:], c_math, bg=void_c, glow=95, max_cols=max_eq_w - 4)
+                elif kind_i == 3:
+                    canvas.put_text(eq_x0, ry_eq, shown_eq[:4], c_math, bg=void_c, glow=95, max_cols=max_eq_w)
+                    if len(shown_eq) > 4:
+                        canvas.put_text(eq_x0 + 4, ry_eq, shown_eq[4:], c_key, bg=void_c, glow=130, max_cols=max_eq_w - 4)
+                else:
+                    canvas.put_text(eq_x0, ry_eq, shown_eq, c_math, bg=void_c, glow=95, max_cols=max_eq_w)
+                    if kind_i == 1 and "s_you" in shown_eq:
+                        sy_pos = shown_eq.find("s_you")
+                        if sy_pos + 5 <= max_eq_w:
+                            canvas.put_text(eq_x0 + sy_pos, ry_eq, "s_you", c_key, bg=void_c, glow=120)
+
+                if local_p < 1.0:
+                    cur_gx = min(rx + rw - 2, eq_x0 + len(shown_eq))
+                    canvas.put(cur_gx, ry_eq, "█", c_hi, bg=void_c, glow=215)
+                ry_eq += 1
+
+                if has_notes and note_line and ry_eq < bot_ry + bot_rh - qed_reserve:
+                    if local_p >= 0.70:
+                        note_p = min(1.0, (u_tr - (t0 + (t1 - t0) * 0.65)) / 0.14)
+                        canvas.put_text(
+                            eq_x0,
+                            ry_eq,
+                            note_line[: max(1, int(len(note_line) * note_p))],
+                            c_note,
+                            bg=void_c,
+                            glow=70,
+                            max_cols=max_eq_w,
+                        )
+                    ry_eq += 1
+
+            if u_tr >= 0.76:
+                qed_p = min(1.0, (u_tr - 0.76) / 0.14)
+                tomb_pulse = 0.65 + 0.35 * math.sin(t * 7.5) ** 2
+                if has_big_space:
+                    glyphs_5 = (
+                        ("therefore", ("     ", "  █  ", "     ", " █ █ ", "     ")),
+                        ("sp1", ("  ", "  ", "  ", "  ", "  ")),
+                        ("love_l", ("██ ", " █ ", " █ ", " ██", "   ")),
+                        ("sp_l", (" ", " ", " ", " ", " ")),
+                        ("love_o", ("    ", " ██ ", "█  █", " ██ ", "    ")),
+                        ("sp_o", (" ", " ", " ", " ", " ")),
+                        ("love_v", ("     ", "█   █", " █ █ ", "  █  ", "     ")),
+                        ("sp_v", (" ", " ", " ", " ", " ")),
+                        ("love_e", ("    ", "▄██▄", "██▀▀", "▀███", "    ")),
+                        ("sp2", ("  ", "  ", "  ", "  ", "  ")),
+                        ("eq", ("    ", "████", "    ", "████", "    ")),
+                        ("sp3", ("  ", "  ", "  ", "  ", "  ")),
+                        ("you_y", ("    ", "█  █", " ███", "   █", " ██ ")),
+                        ("sp_y", (" ", " ", " ", " ", " ")),
+                        ("you_o", ("    ", " ██ ", "█  █", " ██ ", "    ")),
+                        ("sp_yo", (" ", " ", " ", " ", " ")),
+                        ("you_u", ("    ", "█  █", "█  █", " ███", "    ")),
+                        ("sp4", ("  ", "  ", "  ", "  ", "  ")),
+                        ("qed", ("  ", "██", "██", "██", "  ")),
+                    )
+                    big_qed_rows = ["".join(g_rows[r_idx] for _, g_rows in glyphs_5) for r_idx in range(5)]
+                    col_tags: list[str] = []
+                    for g_tag, g_rows in glyphs_5:
+                        col_tags.extend([g_tag] * len(g_rows[0]))
+                    qed_y0 = bot_ry + bot_rh - 6
+                    max_qed_cols = max(1, int(len(big_qed_rows[0]) * qed_p))
+                    qed_x0 = rx + max(2, (rw - len(big_qed_rows[0])) // 2)
+                    for r_i, row_q in enumerate(big_qed_rows):
+                        gy_q = qed_y0 + r_i
+                        if gy_q >= bot_ry + bot_rh - 1:
+                            break
+                        for c_i, ch_q in enumerate(row_q[:max_qed_cols]):
+                            if ch_q == " ":
+                                continue
+                            gx_q = qed_x0 + c_i
+                            if gx_q >= rx + rw - 1:
+                                break
+                            t_kind = col_tags[c_i]
+                            if t_kind == "therefore":
+                                fg_q, gl_q = c_key, 200
+                            elif t_kind == "qed":
+                                fg_q, gl_q = lerp_rgb(c_key, c_hi, tomb_pulse), 235
+                            elif t_kind.startswith("love"):
+                                fg_q, gl_q = c_hi, 210
+                            elif t_kind == "eq":
+                                fg_q, gl_q = c_math, 165
+                            else:
+                                fg_q, gl_q = c_key, 220
+                            canvas.put(gx_q, gy_q, ch_q, fg_q, bg=void_c, glow=gl_q)
+                else:
+                    compact_qed = ">>>  THEREFORE :  love = you   █"
                     canvas.put_text(
                         eq_x0,
-                        ry + 1,
-                        note_line[: max(1, int(len(note_line) * note_p))],
-                        c_note,
+                        bot_ry + bot_rh - 2,
+                        compact_qed[: max(1, int(len(compact_qed) * qed_p))],
+                        c_hi,
                         bg=void_c,
-                        glow=80,
+                        glow=220,
                         max_cols=max_eq_w,
                     )
-
-        # 底部黄金分割位：按字符矩阵自动对齐拼接5行高大字号像素 ∴ love = you ∎ (带下伸y弯钩与发光证毕墓碑块)
-        if u_tr >= 0.76:
-            qed_p = min(1.0, (u_tr - 0.76) / 0.14)
-            glyphs_5 = (
-                ("therefore", ("     ", "  █  ", "     ", " █ █ ", "     ")),
-                ("sp1", ("   ", "   ", "   ", "   ", "   ")),
-                ("love_l", ("██ ", " █ ", " █ ", " ██", "   ")),
-                ("sp_l", (" ", " ", " ", " ", " ")),
-                ("love_o", ("    ", " ██ ", "█  █", " ██ ", "    ")),
-                ("sp_o", (" ", " ", " ", " ", " ")),
-                ("love_v", ("     ", "█   █", " █ █ ", "  █  ", "     ")),
-                ("sp_v", (" ", " ", " ", " ", " ")),
-                ("love_e", ("    ", "▄██▄", "██▀▀", "▀███", "    ")),
-                ("sp2", ("   ", "   ", "   ", "   ", "   ")),
-                ("eq", ("    ", "████", "    ", "████", "    ")),
-                ("sp3", ("   ", "   ", "   ", "   ", "   ")),
-                ("you_y", ("    ", "█  █", " ███", "   █", " ██ ")),
-                ("sp_y", (" ", " ", " ", " ", " ")),
-                ("you_o", ("    ", " ██ ", "█  █", " ██ ", "    ")),
-                ("sp_yo", (" ", " ", " ", " ", " ")),
-                ("you_u", ("    ", "█  █", "█  █", " ███", "    ")),
-                ("sp4", ("   ", "   ", "   ", "   ", "   ")),
-                ("qed", ("  ", "██", "██", "██", "  ")),
-            )
-            big_qed_rows = ["".join(g_rows[r_idx] for _, g_rows in glyphs_5) for r_idx in range(5)]
-            col_tags: list[str] = []
-            for g_tag, g_rows in glyphs_5:
-                col_tags.extend([g_tag] * len(g_rows[0]))
-            qed_y0 = iy + ih - (6 if ih >= 24 else 5)
-            max_qed_cols = max(1, int(len(big_qed_rows[0]) * qed_p))
-            tomb_pulse = 0.65 + 0.35 * math.sin(t * 7.5) ** 2
-            for r_i, row_q in enumerate(big_qed_rows):
-                gy_q = qed_y0 + r_i
-                if gy_q >= iy + ih:
-                    break
-                for c_i, ch_q in enumerate(row_q[:max_qed_cols]):
-                    if ch_q == " ":
-                        continue
-                    gx_q = eq_x0 + c_i
-                    if gx_q >= ix + iw - side_w - 2:
-                        break
-                    t_kind = col_tags[c_i]
-                    if t_kind == "therefore":
-                        fg_q, gl_q = c_key, 220
-                    elif t_kind == "qed":
-                        fg_q, gl_q = lerp_rgb(c_key, c_hi, tomb_pulse), 250
-                    elif t_kind.startswith("love"):
-                        fg_q, gl_q = c_hi, 225
-                    elif t_kind == "eq":
-                        fg_q, gl_q = c_math, 175
-                    else:
-                        fg_q, gl_q = c_key, 235
-                    canvas.put(gx_q, gy_q, ch_q, fg_q, bg=void_c, glow=gl_q)
-
-        # 右侧极简克制的注意力概率坍缩微侧栏：35项已擦除碎片权重归0.000，唯独<YOU>坍缩锁定1.0000
-        if show_side_attn:
-            sx0 = ix + iw - side_w - 1
-            for gy_sep in range(iy + 2, iy + ih - 2):
-                canvas.put(sx0, gy_sep, "│", c_dim, bg=void_c)
-            canvas.put_text(sx0 + 2, iy + 2, "SOFTMAX(q_me . K^T)", c_note, bg=void_c, glow=110)
-            attn_items = (
-                ("eggplant   ", "-inf", 0.0),
-                ("tomato     ", "-inf", 0.0),
-                ("tabby_cat  ", "-inf", 0.0),
-                ("sine_wave  ", "-inf", 0.0),
-                ("AC_to_DC   ", "-inf", 0.0),
-                ("AD_to_BC   ", "-inf", 0.0),
-                ("only_god   ", "-inf", 0.0),
-                ("role_S->M  ", "-inf", 0.0),
-                ("the_trance ", "-inf", 0.0),
-            )
-            mask_k = min(1.0, max(0.0, (u_tr - 0.12) / 0.36))
-            you_prob = 0.10 + 0.90 * (mask_k * mask_k * (3.0 - 2.0 * mask_k))
-            rem_each = (1.0 - you_prob) / len(attn_items)
-            ry_a = iy + 4
-            bar_cap = 10
-            for nm_a, _, _ in attn_items:
-                if ry_a >= iy + ih - 6:
-                    break
-                p_cur = rem_each
-                b_lit = int(round(p_cur * bar_cap))
-                b_str = "█" * b_lit + "." * (bar_cap - b_lit)
-                canvas.put_text(
-                    sx0 + 2,
-                    ry_a,
-                    f"{nm_a}[{b_str}] {p_cur:0.2f}",
-                    c_dim if mask_k > 0.85 else c_note,
-                    bg=void_c,
-                    max_cols=side_w - 3,
-                )
-                ry_a += 2 if ih >= 32 else 1
-            you_y = min(iy + ih - 3, ry_a + 1)
-            y_lit = int(round(you_prob * bar_cap))
-            y_bar = "█" * y_lit + "." * (bar_cap - y_lit)
-            canvas.put_text(
-                sx0 + 2,
-                you_y,
-                f"<pin:YOU>  [{y_bar}] {you_prob:0.2f}",
-                c_hi,
-                bg=c_badge_bg if you_prob > 0.95 else void_c,
-                glow=235,
-                max_cols=side_w - 3,
-            )
 
     # 渲染第14-15句：RoPE旋转位置编码多频正弦空间感知波与一阶泰勒展开瞬时导数切线簇(全部斜率指向YOU)
     def _render_rope_sine_and_tangents(
@@ -8132,7 +8303,7 @@ class MVDirector:
         self._put_centered(canvas, cx, iy + 1, "RESIDUAL STREAM UNIFICATION // h_0 = Embed(me) + Embed(you) [D_MODEL = 4096]", COL_BEAM_PEAK, 225)
         self._put_centered(canvas, cx, iy + ih - 2, ">> INJECTING MERGED TENSOR h_0 INTO LAYER 00..64 FORWARD PASS (CANNOT BE UNMIXED) >>", col_violet, 200)
 
-    # 渲染第27句If I can give you all the simulations：Beam Search / MCTS平行宇宙概率树穷尽推演
+    # 渲染第27句If I can give you all the simulations：移除根节点及连线，6个沙盒窗口分别运行6种完全不重复的多面体模拟
     def _render_beam_search_simulations(
         self,
         canvas: CRTCanvas,
@@ -8141,49 +8312,36 @@ class MVDirector:
         prog: float,
     ) -> None:
         ix, iy, iw, ih = inner
-        cx, cy = ix + iw // 2, iy + ih // 2
+        cx = ix + iw // 2
         t = tel.t_sec
         col_cyan = rgb(104, 214, 255)
-        col_violet = rgb(168, 118, 255)
         col_amber = rgb(250, 202, 108)
 
         worlds = (
-            ("BEAM#01 // cyber_rain  ", "P(you.smile)=0.82", 0),
-            ("BEAM#02 // star_ocean  ", "P(you.smile)=0.94", 1),
-            ("BEAM#03 // eden_garden ", "P(you.smile)=0.89", 0),
-            ("BEAM#04 // quiet_room  ", "P(you.smile)=0.96", 1),
-            ("BEAM#05 // golden_dusk ", "P(you.smile)=0.87", 0),
-            ("BEAM#06 // inf_horizon*", "P(you.smile)=0.99", 1),
+            ("BEAM#01 // merkaba_star  ", "V:08 E:12 | P(smile)=0.82"),
+            ("BEAM#02 // octa_diamond  ", "V:06 E:12 | P(smile)=0.91"),
+            ("BEAM#03 // dodeca_cosmos ", "V:20 E:30 | P(smile)=0.89"),
+            ("BEAM#04 // icosa_crystal ", "V:12 E:30 | P(smile)=0.95"),
+            ("BEAM#05 // torus_manifold", "V:50 E:100| P(smile)=0.88"),
+            ("BEAM#06 // tesseract_4d* ", "4D V:16   | P(smile)=0.99"),
         )
-        tree_w = 16 if iw >= 104 else 0
-        grid_x0 = ix + 2 + tree_w
+        grid_x0 = ix + 2
         cols_g, rows_g = 3, 2
-        cw_sub = max(16, (iw - 4 - tree_w) // cols_g)
+        cw_sub = max(16, (iw - 4) // cols_g)
         ch_sub = max(6, (ih - 5) // rows_g)
-
-        if tree_w > 0:
-            root_x, root_y = ix + 4, cy
-            canvas.put_text(ix + 2, root_y - 1, "[ROOT]", col_amber, glow=215)
-            canvas.put_text(ix + 2, root_y, "<me,you>", COL_BEAM_PEAK, glow=230)
 
         for gr in range(rows_g):
             for gc in range(cols_g):
                 idx_s = gr * cols_g + gc
-                w_title, w_prob, kind_g = worlds[idx_s]
+                w_title, w_prob = worlds[idx_s]
                 sx_b = grid_x0 + gc * cw_sub
                 sy_b = iy + 2 + gr * ch_sub
                 sub_w = cw_sub - 1
-                sub_r = (sx_b, sy_b, sub_w, ch_sub)
                 is_best = idx_s == 5 and prog > 0.45
                 b_fg = col_amber if is_best else (col_cyan if idx_s % 2 == 1 else COL_GEMINI_CORE)
                 canvas.draw_box(sx_b, sy_b, sub_w, ch_sub, fg=b_fg, bg=COL_VOID, title=w_title[: max(8, sub_w - 4)], double=is_best, glow=210 if is_best else 110)
-                if tree_w > 0 and gc == 0:
-                    canvas.draw_braille_line((ix + 10) * 2.0, cy * 4.0, sx_b * 2.0, (sy_b + ch_sub // 2) * 4.0, lum=0.85, clip_rect=inner, color=col_violet)
                 geom_r = (sx_b + 1, sy_b + 1, max(6, sub_w - 2), max(4, ch_sub - 3))
-                if kind_g == 0:
-                    render_wireframe_icosahedron(canvas, geom_r, t + idx_s, t * 1.4, 0.0, scale_ratio=0.64, lum=0.85)
-                else:
-                    render_4d_tesseract(canvas, geom_r, t + idx_s * 0.7, scale_ratio=0.60, lum=0.88)
+                render_distinct_polyhedron(canvas, geom_r, idx_s, t, scale_ratio=0.68, lum=0.90)
                 if ch_sub >= 7:
                     canvas.put_text(sx_b + 2, sy_b + ch_sub - 2, w_prob[: max(6, sub_w - 4)], COL_BEAM_PEAK if is_best else COL_GEMINI_SPARK, glow=195 if is_best else 100)
 
@@ -8416,7 +8574,7 @@ class MVDirector:
         cx, cy = ix + iw // 2, iy + ih // 2
         t = tel.t_sec
         c_hi = COL_RED_PEAK
-        c_rose = rgb(255, 142, 164)
+        c_rose = rgb(248, 86, 84)
         c_dim_r = COL_RED_TEXT_MUTED
 
         if not is_trapped:
