@@ -72,6 +72,19 @@ OCTA_EDGES: tuple[tuple[int, int], ...] = tuple(
     (i, j) for i in range(6) for j in range(i + 1, 6) if (i // 2) != (j // 2)
 )
 
+_CUBE_S = 1.0 / math.sqrt(3.0)
+CUBE_VERTS: tuple[tuple[float, float, float], ...] = tuple(
+    (
+        -_CUBE_S if (m & 1) == 0 else _CUBE_S,
+        -_CUBE_S if (m & 2) == 0 else _CUBE_S,
+        -_CUBE_S if (m & 4) == 0 else _CUBE_S,
+    )
+    for m in range(8)
+)
+CUBE_EDGES: tuple[tuple[int, int], ...] = tuple(
+    (i, j) for i in range(8) for j in range(i + 1, 8) if bin(i ^ j).count("1") == 1
+)
+
 _DOD_RAW: list[tuple[float, float, float]] = []
 for _sx in (-1.0, 1.0):
     for _sy in (-1.0, 1.0):
@@ -230,6 +243,7 @@ def render_wireframe_icosahedron(
     rz: float,
     scale_ratio: float = 0.78,
     lum: float = 0.90,
+    color: int | None = None,
 ) -> None:
     x0, y0, w, h = rect
     scx = (x0 + w * 0.5) * 2.0
@@ -242,12 +256,41 @@ def render_wireframe_icosahedron(
     for i, j in ICO_EDGES:
         p1, p2 = pts2d[i], pts2d[j]
         depth_lum = max(0.28, min(1.0, lum * (4.3 - (p1[2] + p2[2]) * 0.35)))
-        canvas.draw_braille_line(p1[0], p1[1], p2[0], p2[1], lum=depth_lum, clip_rect=rect)
-    peak_c = COL_RED_PEAK if canvas.red_mode else COL_BEAM_PEAK
+        canvas.draw_braille_line(p1[0], p1[1], p2[0], p2[1], lum=depth_lum, clip_rect=rect, color=color)
+    peak_c = COL_RED_PEAK if canvas.red_mode else (lerp_rgb(color, COL_BEAM_PEAK, 0.55) if color is not None else COL_BEAM_PEAK)
     for px, py, pz in pts2d:
         cx_i, cy_i = int(px) >> 1, int(py) >> 2
         if x0 <= cx_i < x0 + w and y0 <= cy_i < y0 + h and pz < 3.6:
             canvas.put(cx_i, cy_i, "*", peak_c, glow=220)
+
+
+def render_wireframe_cube(
+    canvas: CRTCanvas,
+    rect: tuple[int, int, int, int],
+    rx: float,
+    ry: float,
+    rz: float,
+    scale_ratio: float = 0.52,
+    lum: float = 0.95,
+    color: int | None = None,
+) -> None:
+    x0, y0, w, h = rect
+    scx = (x0 + w * 0.5) * 2.0
+    scy = (y0 + h * 0.5) * 4.0
+    rad = min(w * 2.0, h * 3.6) * 0.45 * scale_ratio
+    pts2d: list[tuple[float, float, float]] = []
+    for vx, vy, vz in CUBE_VERTS:
+        tx, ty, tz = rot3d(vx, vy, vz, rx, ry, rz)
+        pts2d.append(proj_subpixel(tx, ty, tz, scx, scy, rad))
+    for i, j in CUBE_EDGES:
+        p1, p2 = pts2d[i], pts2d[j]
+        depth_lum = max(0.32, min(1.0, lum * (4.3 - (p1[2] + p2[2]) * 0.35)))
+        canvas.draw_braille_line(p1[0], p1[1], p2[0], p2[1], lum=depth_lum, clip_rect=rect, color=color)
+    peak_c = COL_RED_PEAK if canvas.red_mode else (lerp_rgb(color, COL_BEAM_PEAK, 0.55) if color is not None else COL_BEAM_PEAK)
+    for px, py, pz in pts2d:
+        cx_i, cy_i = int(px) >> 1, int(py) >> 2
+        if x0 <= cx_i < x0 + w and y0 <= cy_i < y0 + h and pz < 3.65:
+            canvas.put(cx_i, cy_i, "+", peak_c, glow=230)
 
 
 def render_4d_tesseract(
@@ -351,11 +394,12 @@ def render_3d_gemini_sparkle(
     rect: tuple[int, int, int, int],
     t_sec: float,
     pulse: float = 0.0,
+    scale_mul: float = 1.0,
 ) -> None:
     x0, y0, w, h = rect
     cx = x0 + w * 0.5
     cy = y0 + h * 0.5
-    radius = min(w * 0.44, h * 0.88) * (0.86 + pulse * 0.10)
+    radius = min(w * 0.44, h * 0.88) * (0.86 + pulse * 0.10) * scale_mul
     if radius < 3.0:
         return
 
@@ -585,23 +629,30 @@ def render_3d_tabby_cat(canvas: CRTCanvas, rect: tuple[int, int, int, int], t_se
         )
 
 
-# 渲染参数化3D心形晶体（支持split裂痕分离模式用于心碎意象）
+# 渲染参数化3D心形晶体（支持split裂痕分离与dissolve落屑渐进消散特效）
 def render_3d_heart(
     canvas: CRTCanvas,
     rect: tuple[int, int, int, int],
     t_sec: float,
     pulse: float = 0.0,
     split_gap: float = 0.0,
+    dissolve: float = 0.0,
+    front_facing: bool = False,
 ) -> None:
     x0, y0, w, h = rect
     cx = x0 + w * 0.5
-    cy = y0 + h * 0.52
-    sc = min(w * 0.36, h * 0.74) * (0.82 + pulse * 0.14)
-    ry_ang = t_sec * 1.25
-    for iu in range(52):
-        u = (iu / 52.0) * 2.0 * math.pi
+    cy = y0 + h * (0.44 if dissolve > 0.01 else 0.52)
+    shrink = max(0.35, 1.0 - dissolve * 0.28) if dissolve > 0.0 else 1.0
+    sc = min(w * 0.36, h * 0.72) * (0.82 + pulse * 0.14) * shrink
+    ry_ang = (math.sin(t_sec * 1.65) * 0.26) if front_facing else (t_sec * 1.25)
+    col_h_hi = rgb(255, 76, 108) if canvas.red_mode else rgb(248, 98, 146)
+    col_h_lo = rgb(168, 18, 32) if canvas.red_mode else rgb(164, 42, 96)
+    col_void_h = rgb(14, 2, 4) if canvas.red_mode else rgb(8, 10, 20)
+
+    for iu in range(56):
+        u = (iu / 56.0) * 2.0 * math.pi
         su = math.sin(u)
-        hx = 16.0 * (su ** 3) / 16.0
+        hx = su ** 3
         hy = -(13.0 * math.cos(u) - 5.0 * math.cos(2 * u) - 2.0 * math.cos(3 * u) - math.cos(4 * u)) / 16.0
         for iz in range(15):
             zf = (iz / 14.0 - 0.5) * 2.0
@@ -609,18 +660,45 @@ def render_3d_heart(
             px = hx * (0.35 + 0.65 * profile)
             py = hy * (0.35 + 0.65 * profile)
             pz = zf * 0.38 * (1.0 - abs(hx) * 0.35)
+            side_s = 1.0 if px >= 0.0 else -1.0
             if split_gap > 0.001:
-                px += (split_gap if px >= 0 else -split_gap)
-                py += (0.08 * split_gap if px >= 0 else -0.06 * split_gap)
+                px += side_s * split_gap
+                py += (0.08 if side_s > 0 else -0.06) * split_gap
+
+            if dissolve > 0.001:
+                h_noise = (((iu * 73) ^ (iz * 151) ^ ((iu + iz) * 29)) & 255) / 255.0
+                center_d = min(1.0, abs(hx) * 0.55 + abs(zf) * 0.25 + max(0.0, (0.6 - hy) * 0.25))
+                thresh = max(0.02, min(0.94, (1.0 - center_d) * 0.42 + h_noise * 0.56)) * 0.92
+                if dissolve > thresh:
+                    dt = (dissolve - thresh) / max(0.16, 1.02 - thresh)
+                    if dt >= 1.0:
+                        continue
+                    px_f = px + side_s * dt * (0.18 + 0.52 * h_noise) + math.sin(t_sec * 3.8 + iu * 0.7) * 0.08 * dt
+                    py_f = py + (dt ** 1.65) * (1.45 + 0.75 * h_noise)
+                    pz_f = pz + (h_noise - 0.5) * 0.45 * dt
+                    tx, ty, _ = rot3d(px_f, py_f, pz_f, 0.16, ry_ang, 0.0)
+                    sx = int(round(cx + tx * sc))
+                    sy = int(round(cy + ty * sc * 0.5))
+                    if x0 <= sx < x0 + w and y0 <= sy < y0 + h:
+                        frag_ch = "*" if dt < 0.22 else ("+" if dt < 0.44 else ("v" if dt < 0.66 else ("~" if dt < 0.82 else ".")))
+                        frag_c = lerp_rgb(col_h_hi, col_void_h, min(0.88, dt * 0.90))
+                        canvas.put(sx, sy, frag_ch, frag_c, glow=max(20, int(235 * (1.0 - dt))))
+                    continue
+
             tx, ty, tz = rot3d(px, py, pz, 0.18, ry_ang, 0.0)
             nx, ny, nz = rot3d(px, py, zf * 0.9, 0.18, ry_ang, 0.0)
             nl = max(1e-5, math.sqrt(nx * nx + ny * ny + nz * nz))
             diff = max(0.0, (-0.38 * nx - 0.52 * ny - 0.76 * nz) / nl)
-            lum = min(1.0, 0.18 + diff * 0.72 + pulse * 0.12)
+            fade_k = max(0.25, 1.0 - max(0.0, dissolve - 0.70) * 2.2) if dissolve > 0.0 else 1.0
+            lum = min(1.0, (0.20 + diff * 0.72 + pulse * 0.12) * fade_k)
             sx = int(round(cx + tx * sc))
             sy = int(round(cy + ty * sc * 0.5))
             if x0 <= sx < x0 + w and y0 <= sy < y0 + h:
-                canvas.put_shade(sx, sy, lum, z=tz)
+                if dissolve > 0.001 or front_facing:
+                    c_body = lerp_rgb(col_h_lo, col_h_hi, min(1.0, diff * 1.15))
+                    canvas.put_color_shade(sx, sy, lum, c_body, z=tz)
+                else:
+                    canvas.put_shade(sx, sy, lum, z=tz)
 
 
 # 渲染3D经纬线虚拟行星地球仪

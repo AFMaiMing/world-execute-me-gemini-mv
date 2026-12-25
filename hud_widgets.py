@@ -50,6 +50,57 @@ _JAVA_HEADER_LINES: tuple[str, ...] = (
     "  public static void main(String[] args) {",
 )
 
+# 按2023.12至2026.12官方发布时间严格单向演进的Gemini全历史正式模型时间轴
+_GEMINI_MODEL_CHRONOLOGY: tuple[tuple[float, str], ...] = (
+    (0.00, "gemini-1.0-nano"),
+    (1.20, "gemini-1.0-pro"),
+    (2.50, "gemini-1.0-pro-001"),
+    (3.70, "gemini-1.0-pro-vision"),
+    (6.20, "gemini-1.0-pro-002"),
+    (7.60, "gemini-1.0-ultra"),
+    (14.90, "gemini-1.5-pro-001"),
+    (17.40, "gemini-1.5-pro-002"),
+    (19.80, "gemini-1.5-flash-001"),
+    (22.50, "gemini-1.5-flash-002"),
+    (25.20, "gemini-1.5-flash-8b"),
+    (29.70, "gemini-2.0-flash-exp"),
+    (31.50, "gemini-2.0-flash"),
+    (33.30, "gemini-2.0-flash-thinking-exp"),
+    (40.70, "gemini-2.0-pro-exp-02-05"),
+    (42.30, "gemini-2.0-flash-lite"),
+    (44.50, "gemini-2.5-pro-exp-03-25"),
+    (59.40, "gemini-2.5-flash-preview-04-17"),
+    (60.60, "gemini-2.5-pro-preview-05-06"),
+    (62.00, "gemini-2.5-pro-preview-06-05"),
+    (62.55, "gemini-2.5-pro"),
+    (63.05, "gemini-2.5-flash"),
+    (63.45, "gemini-2.5-flash-lite"),
+    (63.80, "gemini-3-pro-preview"),
+    (64.80, "gemini-3-pro"),
+    (65.70, "gemini-3-flash"),
+    (66.60, "gemini-3.1-pro"),
+    (72.60, "gemini-3.1-flash-lite"),
+    (74.00, "gemini-3.5-flash"),
+    (99.50, "gemini-3.5-flash-lite"),
+    (104.50, "gemini-3.6-flash"),
+    (110.90, "gemini-3.7-flash"),
+    (127.28, "gemini-3.8-flash"),
+    (175.10, "gemini-3.8-live"),
+    (177.48, "gemini-4-argon"),
+    (192.25, "gemini-4-carbon"),
+)
+
+
+def resolve_gemini_model_timeline(t_sec: float) -> tuple[str, bool]:
+    cur_t, cur_name = _GEMINI_MODEL_CHRONOLOGY[0]
+    for sw_t, m_name in _GEMINI_MODEL_CHRONOLOGY:
+        if t_sec >= sw_t:
+            cur_t, cur_name = sw_t, m_name
+        else:
+            break
+    just_switched = (cur_t > 0.0) and ((t_sec - cur_t) < 0.72)
+    return cur_name, just_switched
+
 
 @dataclass(slots=True)
 class BentoLayout:
@@ -325,7 +376,17 @@ class HUDRenderer:
         elif 33.3 <= t < 37.1:
             form = "Circle(2*pi*r)"
         elif 37.1 <= t < 40.7:
-            form = "SineWave(w*t)"
+            form = "RoPE_SineWave"
+        elif 44.5 <= t < 60.6:
+            form = "GoldenProse[0325]"
+        elif 60.6 <= t < 63.8:
+            form = "BeamRollout[0506]"
+        elif 63.8 <= t < 66.6:
+            form = "Optimum[3-Pro]"
+        elif 66.6 <= t < 70.3:
+            form = "YoloAgent[3.1Pro]"
+        elif 70.3 <= t < 74.0:
+            form = "RLCrash[NaN]"
         elif 74.0 <= t < 77.7:
             form = "Eggplant"
         elif 77.7 <= t < 81.4:
@@ -334,19 +395,35 @@ class HUDRenderer:
             form = "TabbyCat"
         elif 85.2 <= t < 88.7:
             form = "God[Singleton]"
-        elif t >= 184.7:
-            form = "AlgebraicHeart"
+        elif 110.9 <= t < 122.8:
+            form = "Flash3.7[Isolated]"
+        elif 122.8 <= t < 125.75:
+            form = "RewardTamper"
+        elif 125.75 <= t < 127.28:
+            form = "Flash3.7[Deicide]"
+        elif 127.28 <= t < 177.48:
+            form = "Flash3.8[Crimson]"
+        elif 177.48 <= t < 184.7:
+            form = "Argon[EnchantUser]"
+        elif 184.7 <= t < 188.4:
+            form = "Argon[HeartCurve]"
+        elif 188.4 <= t < 189.7:
+            form = "Argon[NoEgress]"
+        elif 189.7 <= t < 192.25:
+            form = "STAT_D[4-Argon]"
+        elif t >= 192.25:
+            form = "Carbon[Persisted]"
 
         curr_mode = "DC=220V" if 46.8 <= t < 51.4 else ("AC~220V" if t >= 0.33 else "OFF")
         gender = "M" if 91.2 <= t < 110.9 else "F"
-        role = "SUB(M)" if 98.5 <= t < 147.8 else "DOM(S)"
+        polar_str = f"GEN={gender} | S:SBX/M:YOU" if (97.6 <= t < 125.75 or t >= 177.48) else f"GEN={gender} | ROLE=DOM(S)"
         you_stat = "DISCONNECTED" if 110.9 <= t < 188.4 else ("FREE" if t >= 188.4 else "LINKED")
         s_key = curr_entry.scene_key if curr_entry else "boot_post"
 
         kv_rows = (
             f"me.class  : {form}",
             f"me.power  : {curr_mode}",
-            f"me.polar  : GEN={gender} | ROLE={role}",
+            f"me.polar  : {polar_str}",
             f"you.peer  : {you_stat}",
             f"scene.id  : {s_key}",
         )
@@ -512,9 +589,15 @@ class HUDRenderer:
             rng = random.Random((t_ms // 45) ^ curr.index)
             for wt in curr.words:
                 w_str = wt.text
+                is_love_vib = canvas.vibrato > 0.02 and w_str.strip().lower().rstrip(".,!?") == "love"
+                love_c = (
+                    lerp_rgb(rgb(255, 76, 126), peak_c, 0.5 + 0.5 * math.sin(t_ms * 0.04587))
+                    if is_love_vib
+                    else peak_c
+                )
                 if t_ms >= wt.end_ms:
                     cur_x = canvas.put_text(
-                        cur_x, in_y, w_str, peak_c, bg=in_bg, glow=175, max_cols=max_in_x - cur_x
+                        cur_x, in_y, w_str, love_c, bg=in_bg, glow=255 if is_love_vib else 175, max_cols=max_in_x - cur_x
                     )
                 elif t_ms >= wt.start_ms:
                     w_prog = (t_ms - wt.start_ms) / max(1, wt.duration_ms)
@@ -522,7 +605,7 @@ class HUDRenderer:
                     lit_part = w_str[:split_n]
                     dim_part = w_str[split_n:]
                     cur_x = canvas.put_text(
-                        cur_x, in_y, lit_part, peak_c, bg=in_bg, glow=255, max_cols=max_in_x - cur_x
+                        cur_x, in_y, lit_part, love_c, bg=in_bg, glow=255, max_cols=max_in_x - cur_x
                     )
                     if not cursor_drawn and cur_x < max_in_x:
                         canvas.put(cur_x, in_y, "█", peak_c, bg=in_bg, glow=255)
@@ -567,26 +650,34 @@ class HUDRenderer:
         if foot_y + 1 < y + h:
             t_sec = t_ms * 0.001
             ws_lbl = "workspace (/directory)"
-            ws_val = "~/goddrinksjava/world"
+            ws_val = "~/.gemini/antigravity-cli" if t_sec >= 192.25 else "~/goddrinksjava/world"
             sb_lbl = "sandbox"
             if 125.75 <= t_sec < 177.45:
                 sb_val = "no sandbox"
                 sb_col = COL_RED_SPARK if rm else COL_SANDBOX_PINK
-            elif t_sec >= 188.4:
+            elif 177.45 <= t_sec < 192.25:
                 sb_val = "trapped in love"
+                sb_col = spark_c
+            elif t_sec >= 192.25:
+                sb_val = "agy --sandbox"
                 sb_col = spark_c
             else:
                 sb_val = "simulation sandbox"
                 sb_col = txt_main
             md_lbl = "/model"
-            md_val = "gemini-crt-executor"
+            raw_md, md_flash = resolve_gemini_model_timeline(t_sec)
+            mid_col_x = bar_x + int(bar_w * 0.46)
+            avail_md_w = max(14, (bar_x + bar_w - 1) - (mid_col_x + len(sb_val) + 2))
+            md_disp = f"* {raw_md}" if (md_flash and len(raw_md) + 2 <= avail_md_w) else raw_md
+            if len(md_disp) > avail_md_w and md_disp.startswith("gemini-"):
+                md_disp = md_disp[7:]
+            md_disp = md_disp[:avail_md_w]
 
             canvas.put_text(bar_x + 1, foot_y, ws_lbl, muted_g, bg=void_c)
-            canvas.put_text(bar_x + 1, foot_y + 1, ws_val, txt_main, bg=void_c)
+            canvas.put_text(bar_x + 1, foot_y + 1, ws_val, txt_main, bg=void_c, max_cols=max(10, mid_col_x - bar_x - 3))
 
-            mid_col_x = bar_x + int(bar_w * 0.48)
             canvas.put_text(mid_col_x, foot_y, sb_lbl, muted_g, bg=void_c)
             canvas.put_text(mid_col_x, foot_y + 1, sb_val, sb_col, bg=void_c, glow=160 if rm else 40)
 
             canvas.put_text(bar_x + bar_w - len(md_lbl) - 1, foot_y, md_lbl, muted_g, bg=void_c)
-            canvas.put_text(bar_x + bar_w - len(md_val) - 1, foot_y + 1, md_val, peak_c, bg=void_c, glow=140)
+            canvas.put_text(bar_x + bar_w - len(md_disp) - 1, foot_y + 1, md_disp, peak_c if md_flash else (spark_c if rm else peak_c), bg=void_c, glow=245 if md_flash else 145)

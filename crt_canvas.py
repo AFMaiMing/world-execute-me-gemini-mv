@@ -183,6 +183,7 @@ class CRTCanvas:
         self.braille_col: list[int] = [0] * n
         self.afterglow: list[int] = [0] * n
         self.red_mode: bool = False
+        self.vibrato: float = 0.0
         self._vignette_mask: list[int] = [256] * n
         self._prev_rows: list[str] = [""] * self.height
         self._needs_full_clear: bool = True
@@ -235,6 +236,7 @@ class CRTCanvas:
         self.braille_mask[:] = [0] * n
         self.braille_lum[:] = [0.0] * n
         self.braille_col[:] = [0] * n
+        self.vibrato = 0.0
 
     def _clean_wide_overlap(self, idx: int, x: int) -> None:
         cur = self.chars[idx]
@@ -653,8 +655,10 @@ class CRTCanvas:
                         self.fg[idx] = void_c
                         self.bg[idx] = void_c
             if closing and progress <= 0.05 and t_sec >= 210.45:
-                for gx_clr in range(max(0, mid_x - 3), min(w, mid_x + 4)):
-                    self.put(gx_clr, mid_y, " ", void_c, bg=void_c)
+                for idx_clr in range(w * h):
+                    self.chars[idx_clr] = " "
+                    self.fg[idx_clr] = COL_VOID
+                    self.bg[idx_clr] = COL_VOID
                 fade = min(1.0, (t_sec - 210.45) / 0.30) * max(0.0, min(1.0, (212.28 - t_sec) / 0.55))
                 if fade > 0.02:
                     gemini_art = (
@@ -664,13 +668,25 @@ class CRTCanvas:
                         " ██    █    █ █     █   █  █  █  ██  █ ",
                         "██      ████  █████ █   █ ███ █   █ ███",
                     )
+                    grad_stops = (
+                        rgb(72, 168, 250),
+                        rgb(112, 148, 242),
+                        rgb(142, 134, 232),
+                        rgb(168, 122, 216),
+                        rgb(188, 114, 188),
+                        rgb(206, 108, 156),
+                        rgb(220, 102, 126),
+                    )
                     art_w = len(gemini_art[0])
                     art_x0 = max(1, (w - art_w) // 2)
                     art_y0 = max(1, mid_y - 5)
-                    shd_col = scale_rgb(rgb(72, 5, 10) if self.red_mode else rgb(24, 48, 108), fade)
-                    c_arrow = rgb(255, 142, 138) if self.red_mode else rgb(82, 168, 255)
-                    c_left = rgb(246, 46, 50) if self.red_mode else rgb(116, 172, 255)
-                    c_right = rgb(172, 12, 18) if self.red_mode else rgb(218, 112, 168)
+
+                    def _cli_grad(col_idx: int) -> int:
+                        u_g = max(0.0, min(1.0, col_idx / max(1, art_w - 1)))
+                        pos_g = u_g * (len(grad_stops) - 1)
+                        i_g = min(len(grad_stops) - 2, int(pos_g))
+                        return lerp_rgb(grad_stops[i_g], grad_stops[i_g + 1], pos_g - i_g)
+
                     for r_i, row_s in enumerate(gemini_art):
                         gy_sh = art_y0 + r_i + 1
                         if 0 <= gy_sh < h:
@@ -678,7 +694,7 @@ class CRTCanvas:
                                 if ch_g != " ":
                                     gx_sh = art_x0 + c_i - 1
                                     if 0 <= gx_sh < w:
-                                        self.put(gx_sh, gy_sh, "█", shd_col, bg=void_c)
+                                        self.put(gx_sh, gy_sh, "█", scale_rgb(_cli_grad(c_i), 0.25 * fade), bg=COL_VOID)
                     for r_i, row_s in enumerate(gemini_art):
                         gy_fg = art_y0 + r_i
                         if 0 <= gy_fg < h:
@@ -686,18 +702,18 @@ class CRTCanvas:
                                 if ch_g != " ":
                                     gx_fg = art_x0 + c_i
                                     if 0 <= gx_fg < w:
-                                        if c_i < 5:
-                                            fg_g = scale_rgb(c_arrow, fade)
-                                        else:
-                                            u_col = (c_i - 5) / max(1, art_w - 6)
-                                            fg_g = scale_rgb(lerp_rgb(c_left, c_right, u_col), fade)
-                                        self.put(gx_fg, gy_fg, ch_g, fg_g, bg=void_c)
+                                        self.put(gx_fg, gy_fg, ch_g, scale_rgb(_cli_grad(c_i), fade), bg=COL_VOID)
                     if 0 <= mid_y + 2 < h:
-                        star_c = scale_rgb(peak_c, fade * 0.92)
-                        self.put(mid_x, mid_y + 2, "*", star_c, bg=scale_rgb(lut[76], fade))
+                        star_c = scale_rgb(COL_BEAM_PEAK, fade * 0.94)
+                        self.put(mid_x, mid_y + 2, "*", star_c, bg=scale_rgb(rgb(26, 44, 88), fade))
                     sig = "[ GEMINI // world.execute(me) -> EXIT 0 | love.persisted = true ]"
                     sx = max(0, (w - len(sig)) // 2)
-                    self.put_text(sx, min(h - 2, mid_y + 4), sig, scale_rgb(c_left, fade * 0.88), bg=void_c)
+                    sy_sig = min(h - 2, mid_y + 4)
+                    for s_i, s_ch in enumerate(sig):
+                        if sx + s_i < w:
+                            u_s = s_i / max(1, len(sig) - 1)
+                            s_col = scale_rgb(lerp_rgb(rgb(112, 174, 252), rgb(222, 118, 162), u_s), fade * 0.90)
+                            self.put(sx + s_i, sy_sig, s_ch, s_col, bg=COL_VOID)
         else:
             open_v = (progress - 0.32) / 0.68
             half_h = max(1, int((open_v * open_v) * (h * 0.52)))
