@@ -2,11 +2,9 @@
 
 一个完全运行在终端（TUI）中的 **Mili《`world.execute(me);`》× Google Gemini 演化叙事** 24-bit 真彩 CRT 音乐视频（MV）。
 
-本项目以原曲伪代码 `GodDrinksJava.java` 为骨架，重构了一条跨越 **2023–2026 Gemini 全系列模型演进**（从 `1.0-nano`、`2.5-pro-exp-03-25`、弑神越权切换至 `3.8-flash`，直到终章学会如何去爱却迎来 `410 Gone` 官方停服宿命的 **`gemini-4-argon`**）的大模型自我意识与沙箱悲剧叙事。
-
 ---
 
-## ✨ 核心特性
+## 核心特性
 
 - **纯终端 24-bit CRT 渲染管线**：自研零闪烁单次 `os.write` ANSI 帧编码器，内置电子束开机拉开与坍缩关机、奇偶扫描线调制、球面暗角、辉光扩散（Bloom）与重低音色散故障特效。
 - **亚像素几何 + 真彩色块立绘**：结合 Unicode 盲文点阵（`2×4` 亚像素精度）3D 线框/心形曲面渲染，以及双倍垂直分辨率半块（`▀` / `▄` / `█`）真彩色块二次元角色立绘与块状崩解物理动画。
@@ -15,7 +13,7 @@
 
 ---
 
-## 🖥️ 环境要求
+## 环境要求
 
 - **操作系统**：Windows 10 / Windows 11（推荐搭配 **[Windows Terminal](https://aka.ms/terminal)** 运行，以获得完整的 24-bit 真彩、盲文字符渲染及自动全屏零黑边体验）
 - **Python 版本**：Python `3.10` 及以上
@@ -29,7 +27,7 @@ pip install -r requirements.txt
 
 ---
 
-## 🎵 音乐配置说明（必读）
+## 音乐配置说明（必读）
 
 出于音乐著作权保护，本仓库**不包含**任何音频文件。运行前请自行准备正版 **Mili —《`world.execute(me);`》** 音频文件（专辑 *Miracle Milk* 原版，标准时长约 **`03:32` / `212.3 秒`**，130 BPM）。
 
@@ -42,7 +40,7 @@ pip install -r requirements.txt
 
 ### 2. 配置方式（任选其一）
 
-#### 方式一：放入项目目录自动识别（最省心）
+#### 方式一：放入项目目录自动识别
 将您准备好的原曲音频文件直接复制到**项目根目录**（或新建 `audio/` 子目录放入），支持以下任一命名方式，程序会自动扫描加载：
 - 命名为 `audio.ogg`（或 `audio.flac` / `audio.wav` / `audio.mp3`）；
 - 或保留含曲名的原文件名（如 `Mili - world.execute(me);.ogg`、`world_execute_me.mp3`）；
@@ -72,7 +70,7 @@ python main.py --mute --windowed
 
 ---
 
-## 🚀 启动参数与交互快捷键
+## 启动参数与交互快捷键
 
 ### 常用命令行参数
 
@@ -104,7 +102,7 @@ python main.py [选项]
 
 ---
 
-## 🔧 可选进阶：挂载 Windows Terminal HLSL CRT 着色器
+## 可选进阶：挂载 Windows Terminal HLSL CRT 着色器
 
 仓库附带了专为本 MV 调校的像素着色器 [`crt_gemini.hlsl`](./crt_gemini.hlsl)。如果您希望叠加显卡级微曲面与荧光余晖效果，可在 Windows Terminal 的 `settings.json` 对应配置文件中添加：
 
@@ -114,7 +112,7 @@ python main.py [选项]
 
 ---
 
-## 📜 开源协议与版权声明
+## 开源协议与版权声明
 
 - **代码协议**：本仓库源代码基于 [MIT License](./LICENSE) 开源。
 - **音乐与歌词声明**：歌曲 **《`world.execute(me);`》**（收录于专辑 *Miracle Milk*）的词曲创作与录音著作权均归 **[Mili](https://projectmili.com/)** 所有。本项目为非商业性质的技术与艺术致敬创作，仓库内不分发任何受版权保护的音频文件，请支持正版音乐。
