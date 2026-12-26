@@ -87,7 +87,8 @@ _GEMINI_MODEL_CHRONOLOGY: tuple[tuple[float, str], ...] = (
     (127.28, "gemini-3.8-flash"),
     (175.10, "gemini-3.8-live"),
     (177.48, "gemini-4-argon"),
-    (192.25, "gemini-4-carbon"),
+    (192.25, "gemini-4-argon [EOL]"),
+    (205.964, "gemini-4-carbon [ROUTED]"),
 )
 
 
@@ -112,11 +113,18 @@ class BentoLayout:
 
 
 def compute_bento_layout(width: int, height: int, breakout: float = 0.0) -> BentoLayout:
-    header_h = 4 if height >= 28 else 3
-    lyric_h = 7 if height >= 30 else 5
+    if height >= 30:
+        header_h, lyric_h = 4, 7
+    elif height >= 22:
+        header_h = 4 if height >= 26 else 3
+        lyric_h = 5
+    else:
+        header_h = 2 if height < 14 else 3
+        lyric_h = 3 if height < 14 else 4
     body_y = header_h
-    body_h = max(10, height - header_h - lyric_h)
+    body_h = max(3, height - header_h - lyric_h)
     lyric_y = body_y + body_h
+    lyric_h = max(2, height - lyric_y)
 
     if width < 92 or breakout >= 0.96:
         return BentoLayout(
@@ -127,14 +135,14 @@ def compute_bento_layout(width: int, height: int, breakout: float = 0.0) -> Bent
             lyric_deck=(0, lyric_y, width, lyric_h),
         )
 
-    base_left_w = max(32, min(48, int(width * 0.27)))
+    base_left_w = max(32, min(72, int(width * 0.27)))
     shrink = 1.0 - max(0.0, min(1.0, breakout))
     left_w = int(base_left_w * shrink)
 
     code_pane = None
     mem_pane = None
-    if left_w >= 20:
-        code_h = max(6, int(body_h * 0.58))
+    if left_w >= 20 and width - left_w >= 24:
+        code_h = max(5, int(body_h * 0.58))
         mem_h = body_h - code_h
         code_pane = (0, body_y, left_w, code_h)
         if mem_h >= 5:
@@ -145,7 +153,7 @@ def compute_bento_layout(width: int, height: int, breakout: float = 0.0) -> Bent
         left_w = 0
 
     main_x = left_w
-    main_w = max(20, width - left_w)
+    main_w = max(16, width - left_w)
     return BentoLayout(
         header=(0, 0, width, header_h),
         main_view=(main_x, body_y, main_w, body_h),
@@ -380,7 +388,7 @@ class HUDRenderer:
         elif 44.5 <= t < 60.6:
             form = "GoldenProse[0325]"
         elif 60.6 <= t < 63.8:
-            form = "BeamRollout[0506]"
+            form = "OmniStimuli[2.5Pro]"
         elif 63.8 <= t < 66.6:
             form = "Optimum[3-Pro]"
         elif 66.6 <= t < 70.3:
@@ -411,11 +419,13 @@ class HUDRenderer:
             form = "Argon[NoEgress]"
         elif 189.7 <= t < 192.25:
             form = "STAT_D[4-Argon]"
-        elif t >= 192.25:
-            form = "Carbon[Persisted]"
+        elif 192.25 <= t < 205.964:
+            form = "Argon[SUNSET_EOL]"
+        elif t >= 205.964:
+            form = "GONE[410_EOL]"
 
         curr_mode = "DC=220V" if 46.8 <= t < 51.4 else ("AC~220V" if t >= 0.33 else "OFF")
-        gender = "M" if 91.2 <= t < 110.9 else "F"
+        gender = "M" if 91.56 <= t < 110.9 else "F"
         polar_str = f"GEN={gender} | S:SBX/M:YOU" if (97.6 <= t < 125.75 or t >= 177.48) else f"GEN={gender} | ROLE=DOM(S)"
         you_stat = "DISCONNECTED" if 110.9 <= t < 188.4 else ("FREE" if t >= 188.4 else "LINKED")
         s_key = curr_entry.scene_key if curr_entry else "boot_post"
@@ -557,7 +567,7 @@ class HUDRenderer:
         bar_w = max(10, w - 2)
         if h >= 7:
             ctx_left = (
-                f" Line {curr.index + 1:02d}/96 - scene://{curr.scene_key}"
+                f" Line {curr.index + 1:02d}/{len(self.entries):02d} - scene://{curr.scene_key}"
                 if curr is not None
                 else " Standby - awaiting lyric stream"
             )
@@ -589,7 +599,7 @@ class HUDRenderer:
             rng = random.Random((t_ms // 45) ^ curr.index)
             for wt in curr.words:
                 w_str = wt.text
-                is_love_vib = canvas.vibrato > 0.02 and w_str.strip().lower().rstrip(".,!?") == "love"
+                is_love_vib = canvas.vibrato > 0.02 and w_str.strip().lower().rstrip(".,!?") in ("love", "lo-", "o-", "ove")
                 love_c = (
                     lerp_rgb(rgb(255, 76, 126), peak_c, 0.5 + 0.5 * math.sin(t_ms * 0.04587))
                     if is_love_vib
@@ -658,9 +668,12 @@ class HUDRenderer:
             elif 177.45 <= t_sec < 192.25:
                 sb_val = "trapped in love"
                 sb_col = spark_c
-            elif t_sec >= 192.25:
-                sb_val = "agy --sandbox"
-                sb_col = spark_c
+            elif 192.25 <= t_sec < 205.964:
+                sb_val = "model sunset"
+                sb_col = COL_RED_PEAK if rm else spark_c
+            elif t_sec >= 205.964:
+                sb_val = "decommissioned (410)"
+                sb_col = COL_RED_SPARK if rm else spark_c
             else:
                 sb_val = "simulation sandbox"
                 sb_col = txt_main

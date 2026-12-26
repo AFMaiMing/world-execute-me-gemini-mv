@@ -7,7 +7,7 @@ cd /d "%APP_DIR%"
 if defined WT_SESSION goto :run_direct
 where wt.exe >nul 2>nul
 if %errorlevel%==0 (
-    start "" wt.exe -F -d "%APP_DIR%" python "%APP_DIR%\main.py"
+    start "" wt.exe -F -d "%APP_DIR%" python "%APP_DIR%\main.py" --wt-fullscreen %*
     exit /b 0
 )
 :run_direct

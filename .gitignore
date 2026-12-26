@@ -1,3 +1,22 @@
+# Python cache & virtual environments
 __pycache__/
 *.py[cod]
 *.pyo
+.venv/
+venv/
+.pytest_cache/
+
+# Copyrighted audio & external lyric assets (user-supplied locally)
+*.ogg
+*.mp3
+*.flac
+*.wav
+*.m4a
+*.aac
+*.qrc
+*.lrc
+audio/
+assets/
+
+# Unused local scratch asset
+gemini_triview_assets.py

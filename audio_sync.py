@@ -144,31 +144,51 @@ class PCMAnalyzer:
 
 
 class AudioSyncEngine:
-    def __init__(self, ogg_path: str | Path, mute: bool = False) -> None:
-        self.ogg_path = Path(ogg_path)
+    def __init__(self, ogg_path: str | Path | None, mute: bool = False) -> None:
+        self.ogg_path = Path(ogg_path) if ogg_path is not None else None
         self.mute = mute
         self.audio_available = False
         samples = array("h")
         sr = 44100
         ch = 2
-        try:
-            pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
-            init_info = pygame.mixer.get_init()
-            if init_info:
-                sr, _, ch = init_info
-            snd = pygame.mixer.Sound(str(self.ogg_path))
-            raw_pcm = snd.get_raw()
-            if sys.byteorder != "little":
-                samples.frombytes(raw_pcm)
-                samples.byteswap()
-            else:
-                samples.frombytes(raw_pcm)
-            pygame.mixer.music.load(str(self.ogg_path))
-            if self.mute:
-                pygame.mixer.music.set_volume(0.0)
-            self.audio_available = True
-        except pygame.error:
-            samples.extend([0] * (sr * ch * 213))
+        pcm_loaded = False
+        if self.ogg_path is not None and self.ogg_path.exists():
+            try:
+                pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
+                init_info = pygame.mixer.get_init()
+                if init_info:
+                    sr, _, ch = init_info
+                try:
+                    snd = pygame.mixer.Sound(str(self.ogg_path))
+                    raw_pcm = snd.get_raw()
+                    if sys.byteorder != "little":
+                        samples.frombytes(raw_pcm)
+                        samples.byteswap()
+                    else:
+                        samples.frombytes(raw_pcm)
+                    pcm_loaded = len(samples) > 0
+                except pygame.error:
+                    pcm_loaded = False
+                pygame.mixer.music.load(str(self.ogg_path))
+                if self.mute:
+                    pygame.mixer.music.set_volume(0.0)
+                self.audio_available = True
+            except pygame.error:
+                self.audio_available = False
+        if not pcm_loaded:
+            # 当无音频预览或特殊编码无法预解码PCM时生成212.3秒130BPM合成节拍包络兜底
+            n_frames = int(sr * 212.3)
+            bpm_frames = max(1, int(sr * 60.0 / 130.0))
+            synth = [0] * (n_frames * ch)
+            for f_i in range(0, n_frames, 8):
+                beat_pos = (f_i % bpm_frames) / bpm_frames
+                amp = int(11000 * math.exp(-beat_pos * 7.5) * math.sin(f_i * 0.08))
+                for s_k in range(min(8, n_frames - f_i)):
+                    base_i = (f_i + s_k) * ch
+                    synth[base_i] = amp
+                    if ch > 1:
+                        synth[base_i + 1] = amp
+            samples.extend(synth)
         self.analyzer = PCMAnalyzer(samples, sample_rate=sr, channels=ch)
         self.duration_sec = self.analyzer.duration_sec
         self.paused = False

@@ -170,8 +170,8 @@ def str_display_width(text: str) -> int:
 
 class CRTCanvas:
     def __init__(self, width: int, height: int) -> None:
-        self.width = max(60, width)
-        self.height = max(20, height)
+        self.width = max(24, width)
+        self.height = max(10, height)
         n = self.width * self.height
         self.chars: list[str] = [" "] * n
         self.fg: list[int] = [COL_TEXT_MAIN] * n
@@ -187,11 +187,14 @@ class CRTCanvas:
         self._vignette_mask: list[int] = [256] * n
         self._prev_rows: list[str] = [""] * self.height
         self._needs_full_clear: bool = True
+        self._settle_frames: int = 6
+        self._frame_seq: int = 0
+        self._osc_bg_mode: int = -1
         self._rebuild_vignette()
 
     def resize(self, width: int, height: int) -> None:
-        w = max(60, width)
-        h = max(20, height)
+        w = max(24, width)
+        h = max(10, height)
         if w == self.width and h == self.height:
             return
         self.width = w
@@ -209,6 +212,8 @@ class CRTCanvas:
         self._vignette_mask = [256] * n
         self._prev_rows = [""] * h
         self._needs_full_clear = True
+        self._settle_frames = 8
+        self._osc_bg_mode = -1
         self._rebuild_vignette()
 
     def _rebuild_vignette(self) -> None:
@@ -604,8 +609,8 @@ class CRTCanvas:
         # 第5层：奇偶扫描线调制、球面暗角内联定点乘法与过曝瞬态
         scan_odd_i = int((0.76 + bass * 0.06) * 256) if crt_mode == 2 else 220
         flash_boost = 0.0
-        if 206.16 <= t_sec < 206.52:
-            flash_boost = 1.0 - (t_sec - 206.16) / 0.36
+        if 205.964 <= t_sec < 206.36:
+            flash_boost = 1.0 - (t_sec - 205.964) / 0.396
 
         for y in range(h):
             s_mult = 256 if (y & 1) == 0 else scan_odd_i
@@ -626,11 +631,11 @@ class CRTCanvas:
                     fg[idx] = lerp_rgb(fg[idx], peak_c, flash_boost * 0.85)
                     bg[idx] = lerp_rgb(bg[idx], spark_c, flash_boost * 0.55)
 
-        # 开机0.0~0.70秒高压电子束横线拉开与终局206.52秒后垂直场扫描坍缩关机
+        # 开机0.0~0.70秒高压电子束横线拉开与终局207.80秒后垂直场扫描坍缩关机
         if t_sec < 0.70:
             self._apply_cathode_beam_mask(progress=t_sec / 0.70, closing=False, t_sec=t_sec)
-        elif t_sec >= 206.52:
-            collapse_p = min(1.0, (t_sec - 206.52) / 4.2)
+        elif t_sec >= 207.80:
+            collapse_p = min(1.0, (t_sec - 207.80) / 3.8)
             self._apply_cathode_beam_mask(progress=1.0 - collapse_p, closing=True, t_sec=t_sec)
 
     def _apply_cathode_beam_mask(self, progress: float, closing: bool, t_sec: float) -> None:
@@ -733,7 +738,7 @@ class CRTCanvas:
                             self.fg[idx] = peak_c
                             self.bg[idx] = lut[72]
 
-    # 采用每行绝对光标定位、禁用折行与行级脏跳过机制，彻底消除跨行错位分裂与管道积压
+    # 采用每行绝对光标定位、全列铺满与OSC边缘底色同步机制，消除右侧黑边及缩放残影
     def encode_ansi_frame(self) -> bytes:
         w, h = self.width, self.height
         chars = self.chars
@@ -742,10 +747,22 @@ class CRTCanvas:
         fg_cache = _FG_ANSI_CACHE
         bg_cache = _BG_ANSI_CACHE
         prev_rows = self._prev_rows
+        self._frame_seq += 1
         out: list[str] = ["\x1b[?2026h"]
+        want_osc = 1 if self.red_mode else 0
+        if want_osc != self._osc_bg_mode:
+            out.append("\x1b]11;#090102\x07" if want_osc else "\x1b]11;#030712\x07")
+            self._osc_bg_mode = want_osc
+        force_all = (self._settle_frames > 0) or (self._frame_seq % 60 == 0)
+        if self._settle_frames > 0:
+            out.append("\x1b[?25l\x1b[?7l")
+            if self._settle_frames == 1:
+                self._needs_full_clear = True
+            self._settle_frames -= 1
         if self._needs_full_clear:
-            out.append("\x1b[0m\x1b[2J")
+            out.append("\x1b[?25l\x1b[?7l\x1b[0m\x1b[2J\x1b[H")
             self._needs_full_clear = False
+            force_all = True
         out_append = out.append
 
         for y in range(h):
@@ -782,9 +799,20 @@ class CRTCanvas:
                         r_append(s_fg)
                         last_fg = q_fg
                 r_append(ch)
-            r_append("\x1b[0m\x1b[K")
+            while col_used < w:
+                pad_bg = bg[row + min(w - 1, col_used)] & 0xF0F0F0
+                if pad_bg != last_bg:
+                    s_bg = bg_cache.get(pad_bg)
+                    if s_bg is None:
+                        s_bg = f"\x1b[48;2;{(pad_bg >> 16) & 0xFF};{(pad_bg >> 8) & 0xFF};{pad_bg & 0xFF}m"
+                        bg_cache[pad_bg] = s_bg
+                    r_append(s_bg)
+                    last_bg = pad_bg
+                r_append(" ")
+                col_used += 1
+            r_append("\x1b[0m")
             row_str = "".join(row_buf)
-            if row_str != prev_rows[y]:
+            if force_all or row_str != prev_rows[y]:
                 prev_rows[y] = row_str
                 out_append(row_str)
 
@@ -792,12 +820,30 @@ class CRTCanvas:
         return "".join(out).encode("utf-8")
 
 
+if os.name == "nt":
+    class _COORD(ctypes.Structure):
+        _fields_ = [("X", ctypes.c_short), ("Y", ctypes.c_short)]
+
+    class _SMALL_RECT(ctypes.Structure):
+        _fields_ = [("Left", ctypes.c_short), ("Top", ctypes.c_short), ("Right", ctypes.c_short), ("Bottom", ctypes.c_short)]
+
+    class _CONSOLE_SCREEN_BUFFER_INFO(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", _COORD),
+            ("dwCursorPosition", _COORD),
+            ("wAttributes", ctypes.c_ushort),
+            ("srWindow", _SMALL_RECT),
+            ("dwMaximumWindowSize", _COORD),
+        ]
+
+
 class TerminalHost:
-    def __init__(self, auto_fullscreen: bool = True) -> None:
+    def __init__(self, auto_fullscreen: bool = True, wt_fullscreen_hint: bool = False) -> None:
         self._orig_out_mode = ctypes.c_uint32()
         self._orig_cp = 0
         self._active = False
         self._auto_fullscreen = auto_fullscreen
+        self._wt_fullscreen_hint = wt_fullscreen_hint
         self._toggled_f11 = False
 
     @staticmethod
@@ -824,25 +870,59 @@ class TerminalHost:
             user32.keybd_event(0x7A, 0, 0, 0)
             user32.keybd_event(0x7A, 0, 0x0002, 0)
 
+    @staticmethod
+    def _sync_conhost_fullscreen_buffer(h_out: int) -> None:
+        if os.name != "nt" or os.environ.get("WT_SESSION"):
+            return
+        kernel32 = ctypes.windll.kernel32
+        csbi = _CONSOLE_SCREEN_BUFFER_INFO()
+        if not kernel32.GetConsoleScreenBufferInfo(h_out, ctypes.byref(csbi)):
+            return
+        kernel32.GetLargestConsoleWindowSize.restype = _COORD
+        max_sz = kernel32.GetLargestConsoleWindowSize(h_out)
+        if max_sz.X <= 0 or max_sz.Y <= 0:
+            return
+        cur_w = csbi.srWindow.Right - csbi.srWindow.Left + 1
+        cur_h = csbi.srWindow.Bottom - csbi.srWindow.Top + 1
+        if cur_w < max_sz.X or cur_h < max_sz.Y:
+            new_buf = _COORD(max(csbi.dwSize.X, max_sz.X), max(csbi.dwSize.Y, max_sz.Y))
+            kernel32.SetConsoleScreenBufferSize(h_out, new_buf)
+            win_rect = _SMALL_RECT(0, 0, max_sz.X - 1, max_sz.Y - 1)
+            kernel32.SetConsoleWindowInfo(h_out, True, ctypes.byref(win_rect))
+            kernel32.SetConsoleScreenBufferSize(h_out, max_sz)
+
     def __enter__(self) -> "TerminalHost":
         if os.name == "nt":
+            try:
+                ctypes.windll.user32.SetProcessDPIAware()
+            except Exception:
+                pass
             kernel32 = ctypes.windll.kernel32
             self._orig_cp = kernel32.GetConsoleOutputCP()
             kernel32.SetConsoleOutputCP(65001)
             h_out = kernel32.GetStdHandle(-11)
             if kernel32.GetConsoleMode(h_out, ctypes.byref(self._orig_out_mode)):
-                kernel32.SetConsoleMode(h_out, self._orig_out_mode.value | 0x0004 | 0x0001)
-            if self._auto_fullscreen and not self._is_foreground_fullscreen():
+                out_mode = (self._orig_out_mode.value | 0x0004 | 0x0001) & ~0x0002
+                kernel32.SetConsoleMode(h_out, out_mode)
+            if self._wt_fullscreen_hint:
+                deadline = time.perf_counter() + 0.35
+                while not self._is_foreground_fullscreen() and time.perf_counter() < deadline:
+                    time.sleep(0.03)
+            elif self._auto_fullscreen and not self._is_foreground_fullscreen():
                 self._send_f11()
                 self._toggled_f11 = True
-                time.sleep(0.18)
-        os.write(1, b"\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J\x1b[H")
+                deadline = time.perf_counter() + 0.35
+                while not self._is_foreground_fullscreen() and time.perf_counter() < deadline:
+                    time.sleep(0.03)
+        os.write(1, b"\x1b[?1049h\x1b]11;#030712\x07\x1b[?25l\x1b[?7l\x1b[2J\x1b[H")
+        if os.name == "nt" and self._auto_fullscreen and self._is_foreground_fullscreen():
+            self._sync_conhost_fullscreen_buffer(ctypes.windll.kernel32.GetStdHandle(-11))
         self._active = True
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
         if self._active:
-            os.write(1, b"\x1b[?2026l\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
+            os.write(1, b"\x1b[?2026l\x1b]111\x07\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
             if self._toggled_f11 and self._is_foreground_fullscreen():
                 self._send_f11()
             if os.name == "nt" and self._orig_cp:
@@ -855,8 +935,17 @@ class TerminalHost:
 
     @staticmethod
     def query_size() -> tuple[int, int]:
+        if os.name == "nt":
+            kernel32 = ctypes.windll.kernel32
+            h_out = kernel32.GetStdHandle(-11)
+            csbi = _CONSOLE_SCREEN_BUFFER_INFO()
+            if h_out and h_out != -1 and kernel32.GetConsoleScreenBufferInfo(h_out, ctypes.byref(csbi)):
+                cols = csbi.srWindow.Right - csbi.srWindow.Left + 1
+                rows = csbi.srWindow.Bottom - csbi.srWindow.Top + 1
+                if cols > 0 and rows > 0:
+                    return max(24, cols), max(10, rows)
         try:
             sz = os.get_terminal_size(1)
-            return max(60, sz.columns - 1), max(20, sz.lines)
+            return max(24, sz.columns), max(10, sz.lines)
         except OSError:
             return 160, 48

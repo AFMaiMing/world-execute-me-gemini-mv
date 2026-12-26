@@ -24,20 +24,66 @@ def _write_frame_bytes(payload: bytes) -> None:
         sent += n
 
 
-def _find_default_assets() -> tuple[Path, Path]:
+_AUDIO_EXTS = (".ogg", ".flac", ".wav", ".mp3")
+
+
+def _find_default_assets() -> tuple[Path | None, Path | None]:
     here = Path(__file__).resolve().parent
     parent = here.parent
-    ogg_candidates = [
-        parent / "Mili - World_execute (me)_H.ogg",
-        here / "Mili - World_execute (me)_H.ogg",
-    ]
+    search_dirs = [here, here / "audio", here / "assets", parent]
+    preferred_stems = (
+        "Mili - World_execute (me)_H",
+        "audio",
+        "world.execute(me);",
+        "world.execute(me)",
+        "world_execute_me",
+        "Mili - world.execute(me);",
+    )
+
+    audio_p: Path | None = None
+    for d in (parent, here, here / "audio", here / "assets"):
+        cand = d / "Mili - World_execute (me)_H.ogg"
+        if cand.exists():
+            audio_p = cand
+            break
+
+    if audio_p is None:
+        for d in search_dirs:
+            if not d.is_dir():
+                continue
+            for stem in preferred_stems:
+                for ext in _AUDIO_EXTS:
+                    cand = d / f"{stem}{ext}"
+                    if cand.exists():
+                        audio_p = cand
+                        break
+                if audio_p is not None:
+                    break
+            if audio_p is not None:
+                break
+
+    if audio_p is None:
+        for d in (here, here / "audio", here / "assets"):
+            if not d.is_dir():
+                continue
+            found = sorted(p for p in d.iterdir() if p.is_file() and p.suffix.lower() in _AUDIO_EXTS)
+            matched = [p for p in found if "world" in p.stem.lower() and "execute" in p.stem.lower()]
+            if matched:
+                audio_p = matched[0]
+                break
+            if len(found) == 1:
+                audio_p = found[0]
+                break
+
     qrc_candidates = [
+        parent / "Mili - world_execute(me); - 211 - Miracle Milk_qm.qrc",
+        here / "Mili - world_execute(me); - 211 - Miracle Milk_qm.qrc",
+        here / "audio" / "Mili - world_execute(me); - 211 - Miracle Milk_qm.qrc",
         parent / "Mili - World_execute (me) - 212 - _qm.qrc",
         here / "Mili - World_execute (me) - 212 - _qm.qrc",
     ]
-    ogg_p = next((p for p in ogg_candidates if p.exists()), ogg_candidates[0])
-    qrc_p = next((p for p in qrc_candidates if p.exists()), qrc_candidates[0])
-    return ogg_p, qrc_p
+    qrc_p = next((p for p in qrc_candidates if p.exists()), None)
+    return audio_p, qrc_p
 
 
 def _poll_command() -> str | None:
@@ -64,22 +110,34 @@ def _poll_command() -> str | None:
         return "crt"
     if low == "r":
         return "replay"
+    if low == "f":
+        return "fullscreen"
     return None
 
 
 def run_mv(
-    ogg_path: Path,
-    qrc_path: Path,
+    ogg_path: Path | None,
+    qrc_path: Path | None = None,
     start_sec: float = 0.0,
     max_run_sec: float = 0.0,
     fps: int = 60,
     mute: bool = False,
     crt_mode: int = 2,
+    windowed: bool = False,
+    wt_fullscreen: bool = False,
 ) -> None:
-    if not ogg_path.exists():
-        raise FileNotFoundError(f"Audio file not found: {ogg_path}")
-    if not qrc_path.exists():
-        raise FileNotFoundError(f"QRC file not found: {qrc_path}")
+    if (ogg_path is None or not ogg_path.exists()) and not mute:
+        here = Path(__file__).resolve().parent
+        msg = (
+            "\n[GEMINI-CRT] 未检测到音乐文件 / Audio file not found.\n"
+            f"请将正版《world.execute(me);》(Mili) 音频文件放入项目根目录: {here}\n"
+            "  - 支持格式 / Formats : .ogg (推荐) / .flac / .wav / .mp3\n"
+            "  - 推荐命名 / Filename: audio.ogg (或 world.execute(me);.mp3 等任意含 world_execute 的文件名)\n"
+            "  - 指定路径 / CLI Path: python main.py --audio \"path/to/world.execute(me);.ogg\"\n"
+            "  - 静音预览 / Mute Run: python main.py --mute\n"
+        )
+        print(msg, file=sys.stderr)
+        sys.exit(1)
 
     entries = load_qrc_timeline(qrc_path)
     audio = AudioSyncEngine(ogg_path, mute=mute)
@@ -88,7 +146,7 @@ def run_mv(
     boot_wall = time.perf_counter()
 
     try:
-        with TerminalHost(auto_fullscreen=(not mute)) as host:
+        with TerminalHost(auto_fullscreen=(not mute and not windowed), wt_fullscreen_hint=wt_fullscreen) as host:
             cols, rows = host.query_size()
             canvas = CRTCanvas(cols, rows)
             audio.start(start_sec=start_sec)
@@ -108,6 +166,8 @@ def run_mv(
                     crt_mode = (crt_mode + 1) % 3
                 elif cmd == "replay":
                     audio.start(0.0)
+                elif cmd == "fullscreen":
+                    host._send_f11()
 
                 cols, rows = host.query_size()
                 canvas.resize(cols, rows)
@@ -141,22 +201,28 @@ def run_mv(
 def main() -> None:
     def_ogg, def_qrc = _find_default_assets()
     parser = argparse.ArgumentParser(description="Mili world.execute(me); Gemini-CRT Terminal MV")
-    parser.add_argument("--ogg", type=Path, default=def_ogg)
-    parser.add_argument("--qrc", type=Path, default=def_qrc)
+    parser.add_argument("--audio", type=Path, default=None, help="Path to audio file (.ogg/.flac/.wav/.mp3)")
+    parser.add_argument("--ogg", type=Path, default=None, help="Alias for --audio")
+    parser.add_argument("--qrc", type=Path, default=def_qrc, help="Optional QQ Music .qrc lyric file")
     parser.add_argument("--start", type=float, default=0.0)
     parser.add_argument("--duration", type=float, default=0.0)
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--mute", action="store_true")
+    parser.add_argument("--windowed", action="store_true")
+    parser.add_argument("--wt-fullscreen", action="store_true")
     parser.add_argument("--crt", type=int, choices=(0, 1, 2), default=2)
     args = parser.parse_args()
+    chosen_audio = args.audio or args.ogg or def_ogg
     run_mv(
-        ogg_path=args.ogg,
+        ogg_path=chosen_audio,
         qrc_path=args.qrc,
         start_sec=args.start,
         max_run_sec=args.duration,
         fps=args.fps,
         mute=args.mute,
         crt_mode=args.crt,
+        windowed=args.windowed,
+        wt_fullscreen=args.wt_fullscreen,
     )
 
 
