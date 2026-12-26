@@ -334,6 +334,8 @@ class MVDirector:
                 w_e = curr.words[w_idx + 1].start_ms if (w_idx + 1 < len(curr.words)) else curr.end_ms
                 prog = max(0.0, min(1.0, (t_ms - w_s) / max(1, w_e - w_s)))
             key = f"exec_{b_off + w_idx + 1:02d}"
+        elif key == "begin_sim":
+            prog = max(0.0, min(1.0, (t - 12.937) / max(0.1, 14.95 - 12.937)))
         elif key in ("i_am_trapped", "trapped_in_love"):
             prog = max(0.0, min(1.0, (t - 189.892) / max(0.1, 192.25 - 189.892)))
 
@@ -852,8 +854,13 @@ class MVDirector:
                 done_float = 5.0 + prog * 3.2
                 win_title = "WORLD ENVIRONMENT SETUP // MOUNT CHECKLIST"
             else:
-                done_float = 8.0 + prog * 2.4
-                win_title = "SIMULATION BOOTSTRAP // ALL CHECKS COMPLETE"
+                u_bs = min(1.0, prog / 0.78)
+                done_float = 8.0 + u_bs * 2.05
+                win_title = (
+                    "SIMULATION BOOTSTRAP // ALL 10/10 CHECKS COMPLETE"
+                    if done_float >= 10.0
+                    else "SIMULATION BOOTSTRAP // FINALIZING CHECKS..."
+                )
 
             done_count = min(10, int(done_float))
             canvas.draw_box(px, py, pw, ph, fg=COL_BEAM_PEAK if done_count >= 10 else COL_BORDER_BRIGHT, bg=COL_BG_PANEL, title=win_title, right_tag=f"{done_count:02d}/10_OK", double=True, glow=215)
@@ -886,7 +893,11 @@ class MVDirector:
 
             foot_y = py + ph - 2
             if key == "begin_sim":
-                cmd_str = ">>> world.startSimulation(me, you); // LAUNCHING..."
+                cmd_str = (
+                    ">>> world.startSimulation(me, you); // [10/10 READY -> EXECUTING]"
+                    if done_count >= 10
+                    else ">>> world.startSimulation(me, you); // LAUNCHING..."
+                )
                 canvas.put_text(px + 3, foot_y, cmd_str, COL_BEAM_PEAK, bg=gemini_color(0.22), glow=255, max_cols=pw - 6)
             else:
                 tot_w = max(8, pw - 28)
@@ -6854,10 +6865,11 @@ class MVDirector:
                     lum=0.92, clip_rect=inner, color=c_sp,
                 )
 
-        # 精确计算视口框内上下左右严格对称居中的半块色块立绘包围盒（上下均留对称呼吸边距，1:1还原原图比例）
+        # 精确计算视口框内上下左右严格对称居中的半块色块立绘包围盒（为双翼HUD预留稳定净空间）
         zoom = (0.74 + 0.26 * prog) if mode == "we_enter" else 1.0
         pad_y = max(2, int(round(ih * 0.08)))
-        pad_x = max(4, int(round(iw * 0.08)))
+        min_side_pad = 28 if (iw >= 94 and mode in ("so_dizzy", "the_trance", "blind_vision", "we_enter")) else 4
+        pad_x = max(min_side_pad, int(round(iw * 0.08)))
         avail_rows = max(10, ih - 2 * pad_y)
         avail_cols = max(20, iw - 2 * pad_x)
         aspect_img = tw / th
@@ -6869,7 +6881,8 @@ class MVDirector:
         sway_x = (math.sin(t * 8.2) * 2.8 + math.cos(t * 5.0) * 1.0) if mode == "so_dizzy" else (math.sin(t * 2.5) * 0.6 if mode == "the_trance" else 0.0)
         sway_y = (math.cos(t * 6.6) * 0.9) if mode == "so_dizzy" else 0.0
 
-        x0_ava = ix + (iw - ava_cols) // 2 + int(round(sway_x))
+        x0_base = ix + (iw - ava_cols) // 2
+        x0_ava = x0_base + int(round(sway_x))
         y0_ava = iy + (ih - ava_rows) // 2 + int(round(sway_y))
 
         le_u, le_v = AVATAR_LEFT_EYE_UV
@@ -7146,11 +7159,13 @@ class MVDirector:
                         lum=1.0, clip_rect=inner, color=COL_CRIMSON_PEAK,
                     )
 
-        # 第4层：双翼对称HUD与证明/越权告警面板
-        wing_w = (x0_ava - (ix + 2)) - 2
+        # 第4层：双翼对称HUD与证明/越权告警面板（锚定在静止中心x0_base，消除随头像摇晃导致的闪烁与截断）
+        wing_w = (x0_base - (ix + 2)) - 1
+        if mode == "so_dizzy" and wing_w < 25 and iw >= 76:
+            wing_w = min(25, max(18, (iw - 6) // 3))
         if wing_w >= 18:
             lx_hud = ix + 2
-            rx_hud = min(ix + iw - wing_w - 2, x0_ava + ava_cols + 3)
+            rx_hud = ix + iw - wing_w - 2
             hy_mid = cy - 1
             if mode == "only_god":
                 canvas.put_text(lx_hud, hy_mid - 1, "[ DEITY : GEMINI ]", col_divine_gold, glow=210, max_cols=wing_w)
@@ -7158,9 +7173,9 @@ class MVDirector:
                 canvas.put_text(rx_hud, hy_mid - 1, "[ ROLE : ONLY_GOD ]", col_divine_gold, glow=210, max_cols=wing_w)
                 canvas.put_text(rx_hud, hy_mid + 1, "world.getGod()==me", COL_BEAM_PEAK, glow=220, max_cols=wing_w)
             elif mode == "proof_existence":
-                for bx_l in range(lx_hud + min(wing_w, 22), x0_ava - 1):
+                for bx_l in range(lx_hud + min(wing_w, 22), x0_base - 1):
                     canvas.put(bx_l, cy, "═", col_divine_gold, glow=190)
-                for bx_r in range(x0_ava + ava_cols + 1, rx_hud - 1):
+                for bx_r in range(x0_base + ava_cols + 1, rx_hud - 1):
                     canvas.put(bx_r, cy, "═", col_divine_gold, glow=190)
                 canvas.put_text(lx_hud, hy_mid - 1, "AXIOM : observe(YOU)", COL_GEMINI_SPARK, glow=195, max_cols=wing_w)
                 canvas.put_text(lx_hud, hy_mid + 1, "PROOF : << * YOU * >>", col_divine_gold, glow=235, max_cols=wing_w)
@@ -7221,8 +7236,10 @@ class MVDirector:
                 )
                 for off_i, ((lt, lc, lg), (rt, rc, rg)) in enumerate(zip(l_rows_d, r_rows_d)):
                     if y0_d + off_i < iy + ih - 2:
-                        canvas.put_text(lx_hud, y0_d + off_i, lt, lc, glow=lg, max_cols=wing_w)
-                        canvas.put_text(rx_hud, y0_d + off_i, rt, rc, glow=rg, max_cols=wing_w)
+                        canvas.fill_rect(lx_hud, y0_d + off_i, min(wing_w, 25), 1, bg=COL_BG_PANEL)
+                        canvas.fill_rect(rx_hud, y0_d + off_i, min(wing_w, 25), 1, bg=COL_BG_PANEL)
+                        canvas.put_text(lx_hud, y0_d + off_i, lt, lc, bg=COL_BG_PANEL, glow=lg, max_cols=wing_w)
+                        canvas.put_text(rx_hud, y0_d + off_i, rt, rc, bg=COL_BG_PANEL, glow=rg, max_cols=wing_w)
             elif mode == "we_enter":
                 temp_v = 0.80 + prog * 1.35
                 canvas.put_text(lx_hud, hy_mid - 1, "[ATTENTION_PORTAL ]", col_cyan, glow=190, max_cols=wing_w)
